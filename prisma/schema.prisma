@@ -1,0 +1,463 @@
+// First-release schema for Pariksha.
+// Tenant-owned rows carry organizationId. Viva, practical, and billing tables
+// are intentionally absent until the exam lifecycle is stable.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrganizationStatus {
+  PENDING_SETUP
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  LOCKED
+  DEACTIVATED
+}
+
+enum Role {
+  SUPERADMIN
+  SCHOOL_ADMIN
+  PRINCIPAL
+  ACADEMIC_COORDINATOR
+  EXAM_CONTROLLER
+  TEACHER
+  LAB_INSTRUCTOR
+  INVIGILATOR
+  STUDENT
+  PARENT
+  SUPPORT_AUDITOR
+}
+
+enum QuestionType {
+  MCQ
+  SHORT
+  DESCRIPTIVE
+}
+
+enum ExamStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  LIVE
+  CLOSED
+  PUBLISHED
+  CANCELLED
+}
+
+enum AttemptStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  SUBMITTED
+  GRADED
+}
+
+enum GradeStatus {
+  AI_SUGGESTED
+  APPROVED
+  PUBLISHED
+}
+
+enum GradeMethod {
+  ANSWER_KEY
+  RUBRIC_SUGGESTION
+  TEACHER
+}
+
+model Organization {
+  id        String             @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String             @unique
+  code      String             @unique
+  status    OrganizationStatus @default(PENDING_SETUP)
+  city      String             @default("")
+  board     String             @default("CBSE")
+  timezone  String             @default("Asia/Kolkata")
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  settings           OrganizationSettings?
+  roleAssignments    RoleAssignment[]
+  academicYears      AcademicYear[]
+  classSections      ClassSection[]
+  subjects           Subject[]
+  classSubjects      ClassSubject[]
+  teacherAssignments TeacherAssignment[]
+  enrollments        Enrollment[]
+  topics             SyllabusTopic[]
+  questions          Question[]
+  questionVersions   QuestionVersion[]
+  exams              Exam[]
+  attempts           ExamAttempt[]
+  gradeEntries       GradeEntry[]
+  auditLogs          AuditLog[]
+}
+
+model OrganizationSettings {
+  id                    String       @id @default(uuid()) @db.Uuid
+  organizationId        String       @unique @db.Uuid
+  organization          Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  vivaEnabled           Boolean      @default(false)
+  practicalsEnabled     Boolean      @default(false)
+  parentPortalEnabled   Boolean      @default(false)
+  answerKeyAfterPublish Boolean      @default(true)
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique
+  name         String
+  passwordHash String
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  roleAssignments    RoleAssignment[]
+  sessions           Session[]
+  teacherAssignments TeacherAssignment[]
+  enrollments        Enrollment[]
+  examsCreated       Exam[]               @relation("ExamCreator")
+  attempts           ExamAttempt[]
+  gradesReviewed     GradeEntry[]         @relation("GradeReviewer")
+  auditLogs          AuditLog[]           @relation("AuditActor")
+}
+
+model RoleAssignment {
+  id             String        @id @default(uuid()) @db.Uuid
+  userId         String        @db.Uuid
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId String?       @db.Uuid
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  role           Role
+  active         Boolean       @default(true)
+  createdAt      DateTime      @default(now())
+
+  @@unique([userId, organizationId, role])
+  @@index([organizationId])
+}
+
+model Session {
+  id             String    @id @default(uuid()) @db.Uuid
+  tokenHash      String    @unique
+  userId         String    @db.Uuid
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId String?   @db.Uuid
+  role           Role
+  expiresAt      DateTime
+  createdAt      DateTime  @default(now())
+}
+
+model AcademicYear {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  startsOn       DateTime
+  endsOn         DateTime
+  isCurrent      Boolean      @default(false)
+  classSections  ClassSection[]
+  enrollments    Enrollment[]
+  exams          Exam[]
+
+  @@unique([organizationId, name])
+}
+
+model ClassSection {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  academicYearId String       @db.Uuid
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  gradeLabel     String
+  division       String
+  classSubjects  ClassSubject[]
+  enrollments    Enrollment[]
+  exams          Exam[]
+
+  @@unique([organizationId, academicYearId, gradeLabel, division])
+}
+
+model Subject {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  code           String
+  classSubjects  ClassSubject[]
+  topics         SyllabusTopic[]
+  questions      Question[]
+  exams          Exam[]
+
+  @@unique([organizationId, code])
+}
+
+model ClassSubject {
+  id                 String              @id @default(uuid()) @db.Uuid
+  organizationId     String              @db.Uuid
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  classSectionId     String              @db.Uuid
+  classSection       ClassSection        @relation(fields: [classSectionId], references: [id], onDelete: Cascade)
+  subjectId          String              @db.Uuid
+  subject            Subject             @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacherAssignments TeacherAssignment[]
+
+  @@unique([classSectionId, subjectId])
+  @@index([organizationId])
+}
+
+model TeacherAssignment {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  classSubjectId String       @db.Uuid
+  classSubject   ClassSubject @relation(fields: [classSubjectId], references: [id], onDelete: Cascade)
+  userId         String       @db.Uuid
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([classSubjectId, userId])
+  @@index([organizationId, userId])
+}
+
+model Enrollment {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  academicYearId String       @db.Uuid
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  classSectionId String       @db.Uuid
+  classSection   ClassSection @relation(fields: [classSectionId], references: [id], onDelete: Cascade)
+  studentId      String       @db.Uuid
+  student        User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  rollNumber     String
+
+  @@unique([academicYearId, studentId])
+  @@unique([classSectionId, rollNumber])
+  @@index([organizationId])
+}
+
+model SyllabusTopic {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizationId  String       @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subjectId       String       @db.Uuid
+  subject         Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  chapter         String
+  title           String
+  learningOutcome String
+  sortOrder       Int          @default(0)
+  questions       Question[]
+  examTopics      ExamTopic[]
+
+  @@index([organizationId, subjectId])
+}
+
+model Question {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @db.Uuid
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subjectId      String         @db.Uuid
+  subject        Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topicId        String?        @db.Uuid
+  topic          SyllabusTopic? @relation(fields: [topicId], references: [id])
+  createdById    String         @db.Uuid
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  versions       QuestionVersion[]
+
+  @@index([organizationId, subjectId])
+}
+
+model QuestionVersion {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @db.Uuid
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  questionId     String           @db.Uuid
+  question       Question         @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  version        Int
+  type           QuestionType
+  difficulty     String
+  stem           String
+  marks          Int
+  answerKey      String           @default("")
+  explanation    String           @default("")
+  rubric         Json?
+  language       String           @default("en")
+  source         String           @default("bank")
+  frozen         Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+  options        QuestionOption[]
+  examQuestions  ExamQuestion[]
+
+  @@unique([questionId, version])
+  @@index([organizationId])
+}
+
+model QuestionOption {
+  id                String          @id @default(uuid()) @db.Uuid
+  questionVersionId String          @db.Uuid
+  questionVersion   QuestionVersion @relation(fields: [questionVersionId], references: [id], onDelete: Cascade)
+  label             String
+  text              String
+  isCorrect         Boolean         @default(false)
+  sortOrder         Int
+
+  @@index([questionVersionId])
+}
+
+model Exam {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizationId  String       @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  academicYearId  String       @db.Uuid
+  academicYear    AcademicYear @relation(fields: [academicYearId], references: [id])
+  classSectionId  String       @db.Uuid
+  classSection    ClassSection @relation(fields: [classSectionId], references: [id])
+  subjectId       String       @db.Uuid
+  subject         Subject      @relation(fields: [subjectId], references: [id])
+  title           String
+  status          ExamStatus   @default(DRAFT)
+  durationMinutes Int
+  totalMarks      Int
+  language        String       @default("en")
+  difficulty      String       @default("moderate")
+  instructions    String       @default("")
+  generationMeta  Json?
+  createdById     String       @db.Uuid
+  createdBy       User         @relation("ExamCreator", fields: [createdById], references: [id])
+  openedAt        DateTime?
+  closedAt        DateTime?
+  publishedAt     DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  sections        ExamSection[]
+  items           ExamQuestion[]
+  topics          ExamTopic[]
+  attempts        ExamAttempt[]
+
+  @@index([organizationId, status])
+}
+
+model ExamTopic {
+  examId  String        @db.Uuid
+  topicId String        @db.Uuid
+  exam    Exam          @relation(fields: [examId], references: [id], onDelete: Cascade)
+  topic   SyllabusTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([examId, topicId])
+}
+
+model ExamSection {
+  id           String         @id @default(uuid()) @db.Uuid
+  examId       String         @db.Uuid
+  exam         Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
+  title        String
+  instructions String         @default("")
+  sortOrder    Int
+  items        ExamQuestion[]
+
+  @@unique([examId, sortOrder])
+}
+
+model ExamQuestion {
+  id                String          @id @default(uuid()) @db.Uuid
+  examId            String          @db.Uuid
+  exam              Exam            @relation(fields: [examId], references: [id], onDelete: Cascade)
+  sectionId         String          @db.Uuid
+  section           ExamSection     @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  questionVersionId String          @db.Uuid
+  questionVersion   QuestionVersion @relation(fields: [questionVersionId], references: [id])
+  sortOrder         Int
+  marks             Int
+  answers           AttemptAnswer[]
+  grades            GradeEntry[]
+
+  @@unique([examId, sortOrder])
+}
+
+model ExamAttempt {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  examId         String        @db.Uuid
+  exam           Exam          @relation(fields: [examId], references: [id], onDelete: Cascade)
+  studentId      String        @db.Uuid
+  student        User          @relation(fields: [studentId], references: [id])
+  status         AttemptStatus @default(NOT_STARTED)
+  startedAt      DateTime?
+  expiresAt      DateTime?
+  submittedAt    DateTime?
+  autosavedAt    DateTime?
+  timedOut       Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+  answers        AttemptAnswer[]
+  grades         GradeEntry[]
+
+  @@unique([examId, studentId])
+  @@index([organizationId, studentId])
+}
+
+model AttemptAnswer {
+  id               String       @id @default(uuid()) @db.Uuid
+  attemptId        String       @db.Uuid
+  attempt          ExamAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  examQuestionId   String       @db.Uuid
+  examQuestion     ExamQuestion @relation(fields: [examQuestionId], references: [id], onDelete: Cascade)
+  responseText     String       @default("")
+  selectedOptionId String?      @db.Uuid
+  updatedAt        DateTime     @updatedAt
+
+  @@unique([attemptId, examQuestionId])
+}
+
+model GradeEntry {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  attemptId      String       @db.Uuid
+  attempt        ExamAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  examQuestionId String       @db.Uuid
+  examQuestion   ExamQuestion @relation(fields: [examQuestionId], references: [id], onDelete: Cascade)
+  maximumMarks   Int
+  suggestedMarks Float
+  finalMarks     Float?
+  method         GradeMethod
+  status         GradeStatus
+  evidence       String       @default("")
+  criteria       Json?
+  modelVersion   String       @default("")
+  reviewerId     String?      @db.Uuid
+  reviewer       User?        @relation("GradeReviewer", fields: [reviewerId], references: [id])
+  overrideReason String       @default("")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([attemptId, examQuestionId])
+  @@index([organizationId, status])
+}
+
+model AuditLog {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String?       @db.Uuid
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  actorId        String        @db.Uuid
+  actor          User          @relation("AuditActor", fields: [actorId], references: [id])
+  action         String
+  targetType     String
+  targetId       String
+  reason         String        @default("")
+  metadata       Json?
+  createdAt      DateTime      @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([action])
+}

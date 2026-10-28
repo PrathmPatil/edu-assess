@@ -1,0 +1,582 @@
+import type { Role } from "@prisma/client"
+import { z } from "zod"
+import type { Actor } from "@/server/actor"
+import { liveOrganization, requireOrg } from "@/server/actor"
+import { writeAudit } from "@/server/audit"
+import { getDb } from "@/server/db"
+import { AppError, rethrowKnown, zodMessage } from "@/server/errors"
+import { hashPassword } from "@/server/passwords"
+import { assertPermission, type Permission } from "@/server/permissions"
+
+const ASSIGNABLE: Role[] = [
+  "SCHOOL_ADMIN",
+  "PRINCIPAL",
+  "ACADEMIC_COORDINATOR",
+  "EXAM_CONTROLLER",
+  "TEACHER",
+  "LAB_INSTRUCTOR",
+  "INVIGILATOR",
+  "STUDENT",
+]
+
+function can(actor: Actor, permission: Permission) {
+  try {
+    assertPermission(actor.role, permission)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function getWorkspace(actor: Actor) {
+  assertPermission(actor.role, "school.view")
+  const organizationId = requireOrg(actor)
+  const db = getDb()
+  const [organization, years, classes, subjects, offerings, enrollments, topics, teachers, students] =
+    await Promise.all([
+      db.organization.findUnique({
+        where: { id: organizationId },
+        include: { settings: true },
+      }),
+      db.academicYear.findMany({
+        where: { organizationId },
+        orderBy: { startsOn: "desc" },
+      }),
+      db.classSection.findMany({
+        where: { organizationId },
+        include: { academicYear: true },
+        orderBy: [{ gradeLabel: "asc" }, { division: "asc" }],
+      }),
+      db.subject.findMany({
+        where: { organizationId },
+        orderBy: { name: "asc" },
+      }),
+      db.classSubject.findMany({
+        where: { organizationId },
+        include: {
+          classSection: true,
+          subject: true,
+          teacherAssignments: { include: { user: true } },
+        },
+      }),
+      db.enrollment.findMany({
+        where: { organizationId },
+        include: { student: true, classSection: true },
+        orderBy: { rollNumber: "asc" },
+      }),
+      db.syllabusTopic.findMany({
+        where: { organizationId },
+        orderBy: [{ chapter: "asc" }, { sortOrder: "asc" }],
+      }),
+      db.roleAssignment.findMany({
+        where: {
+          organizationId,
+          active: true,
+          role: { in: ["TEACHER", "LAB_INSTRUCTOR"] },
+          user: { status: "ACTIVE" },
+        },
+        include: { user: true },
+      }),
+      db.roleAssignment.findMany({
+        where: {
+          organizationId,
+          active: true,
+          role: "STUDENT",
+          user: { status: "ACTIVE" },
+        },
+        include: { user: true },
+      }),
+    ])
+  if (!organization) throw new AppError("NOT_FOUND", "School not found.")
+  return {
+    organization,
+    years,
+    classes,
+    subjects,
+    offerings,
+    enrollments,
+    topics,
+    teachers: teachers.map((row) => row.user),
+    students: students.map((row) => row.user),
+    canManageAcademics: can(actor, "class.manage"),
+    canManagePeople: can(actor, "user.invite"),
+  }
+}
+
+const yearSchema = z.object({
+  name: z.string().trim().min(4, "Name the academic year.").max(40),
+  startsOn: z.string().min(1, "Choose a start date."),
+  endsOn: z.string().min(1, "Choose an end date."),
+})
+
+export async function createAcademicYear(
+  actor: Actor,
+  input: z.input<typeof yearSchema>,
+) {
+  assertPermission(actor.role, "academic_year.manage")
+  const organizationId = (await liveOrganization(actor)).id
+  const parsed = yearSchema.safeParse(input)
+  if (!parsed.success) throw new AppError("VALIDATION", zodMessage(parsed.error))
+  const startsOn = new Date(parsed.data.startsOn)
+  const endsOn = new Date(parsed.data.endsOn)
+  if (Number.isNaN(startsOn.getTime()) || Number.isNaN(endsOn.getTime())) {
+    throw new AppError("VALIDATION", "Enter valid dates.")
+  }
+  if (endsOn <= startsOn) {
+    throw new AppError("VALIDATION", "The year must end after it starts.")
+  }
+  const existingCurrent = await getDb().academicYear.count({
+    where: { organizationId, isCurrent: true },
+  })
+  try {
+    return await getDb().academicYear.create({
+      data: {
+        organizationId,
+        name: parsed.data.name,
+        startsOn,
+        endsOn,
+        isCurrent: existingCurrent === 0,
+      },
+    })
+  } catch (error) {
+    rethrowKnown(error, "That academic year already exists.")
+  }
+}
+
+const classSchema = z.object({
+  academicYearId: z.uuid("Choose an academic year."),
+  gradeLabel: z.string().trim().min(1, "Enter the class.").max(12),
+  division: z.string().trim().min(1, "Enter the division.").max(8),
+})
+
+export async function createClassSection(
+  actor: Actor,
+  input: z.input<typeof classSchema>,
+) {
+  assertPermission(actor.role, "class.manage")
+  const organizationId = (await liveOrganization(actor)).id
+  const parsed = classSchema.safeParse(input)
+  if (!parsed.success) throw new AppError("VALIDATION", zodMessage(parsed.error))
+  const year = await getDb().academicYear.findFirst({
+    where: { id: parsed.data.academicYearId, organizationId },
+  })
+  if (!year) throw new AppError("NOT_FOUND", "Academic year not found.")
+  try {
+    return await getDb().classSection.create({
+      data: {
+        organizationId,
+        academicYearId: year.id,
+        gradeLabel: parsed.data.gradeLabel,
+        division: parsed.data.division.toUpperCase(),
+      },
+    })
+  } catch (error) {
+    rethrowKnown(error, "That class and division already exist this year.")
+  }
+}
+
+const subjectSchema = z.object({
+  name: z.string().trim().min(2, "Enter the subject name.").max(80),
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9]{2,10}$/, "Use 2–10 letters or numbers."),
+})
+
+export async function createSubject(
+  actor: Actor,
+  input: z.input<typeof subjectSchema>,
+) {
+  assertPermission(actor.role, "subject.manage")
+  const organizationId = (await liveOrganization(actor)).id
+  const parsed = subjectSchema.safeParse(input)
+  if (!parsed.success) throw new AppError("VALIDATION", zodMessage(parsed.error))
+  try {
+    return await getDb().subject.create({
+      data: { organizationId, name: parsed.data.name, code: parsed.data.code },
+    })
+  } catch (error) {
+    rethrowKnown(error, "That subject code is already used.")
+  }
+}
+
+export async function createClassSubject(
+  actor: Actor,
+  classSectionId: string,
+  subjectId: string,
+) {
+  assertPermission(actor.role, "subject.manage")
+  const organizationId = (await liveOrganization(actor)).id
+  const [classSection, subject] = await Promise.all([
+    getDb().classSection.findFirst({
+      where: { id: classSectionId, organizationId },
+    }),
+    getDb().subject.findFirst({ where: { id: subjectId, organizationId } }),
+  ])
+  if (!classSection || !subject) {
+    throw new AppError("NOT_FOUND", "Class or subject not found in this school.")
+  }
+  try {
+    return await getDb().classSubject.create({
+      data: { organizationId, classSectionId, subjectId },
+    })
+  } catch (error) {
+    rethrowKnown(error, "That subject is already offered to this class.")
+  }
+}
+
+export async function assignTeacher(
+  actor: Actor,
+  classSubjectId: string,
+  teacherId: string,
+) {
+  assertPermission(actor.role, "teacher_assignment.manage")
+  const organizationId = (await liveOrganization(actor)).id
+  const offering = await getDb().classSubject.findFirst({
+    where: { id: classSubjectId, organizationId },
+  })
+  if (!offering) throw new AppError("NOT_FOUND", "Class subject not found.")
+  const teacher = await getDb().roleAssignment.findFirst({
+    where: {
+      organizationId,
+      userId: teacherId,
+      role: { in: ["TEACHER", "LAB_INSTRUCTOR"] },
+      active: true,
+      user: { status: "ACTIVE" },
+    },
+  })
+  if (!teacher) {
+    throw new AppError(
+      "VALIDATION",
+      "Choose an active teacher in this school.",
+    )
+  }
+  try {
+    return await getDb().teacherAssignment.create({
+      data: { organizationId, classSubjectId, userId: teacherId },
+    })
+  } catch (error) {
+    rethrowKnown(error, "That teacher is already assigned here.")
+  }
+}
+
+const enrollSchema = z.object({
+  classSectionId: z.uuid(),
+  studentId: z.uuid(),
+  rollNumber: z.string().trim().min(1, "Enter a roll number.").max(12),
+})
+
+export async function enrollStudent(
+  actor: Actor,
+  input: z.input<typeof enrollSchema>,
+) {
+  assertPermission(actor.role, "enrollment.manage")
+  const organizationId = (await liveOrganization(actor)).id
+  const parsed = enrollSchema.safeParse(input)
+  if (!parsed.success) throw new AppError("VALIDATION", zodMessage(parsed.error))
+  const classSection = await getDb().classSection.findFirst({
+    where: { id: parsed.data.classSectionId, organizationId },
+  })
+  if (!classSection) throw new AppError("NOT_FOUND", "Class not found.")
+  const student = await getDb().roleAssignment.findFirst({
+    where: {
+      organizationId,
+      userId: parsed.data.studentId,
+      role: "STUDENT",
+      active: true,
+    },
+  })
+  if (!student) {
+    throw new AppError("VALIDATION", "Choose a student in this school.")
+  }
+  try {
+    return await getDb().enrollment.create({
+      data: {
+        organizationId,
+        academicYearId: classSection.academicYearId,
+        classSectionId: classSection.id,
+        studentId: parsed.data.studentId,
+        rollNumber: parsed.data.rollNumber,
+      },
+    })
+  } catch (error) {
+    rethrowKnown(
+      error,
+      "That student is already enrolled this year, or the roll number is taken.",
+    )
+  }
+}
+
+const topicSchema = z.object({
+  subjectId: z.uuid(),
+  chapter: z.string().trim().min(1, "Name the chapter.").max(80),
+  title: z.string().trim().min(2, "Name the topic.").max(120),
+  learningOutcome: z
+    .string()
+    .trim()
+    .min(8, "Write the learning outcome.")
+    .max(500),
+})
+
+export async function createTopic(
+  actor: Actor,
+  input: z.input<typeof topicSchema>,
+) {
+  const organization = await liveOrganization(actor)
+  if (
+    !can(actor, "subject.manage") &&
+    !can(actor, "question.create")
+  ) {
+    throw new AppError("FORBIDDEN", "You cannot edit the syllabus.")
+  }
+  const parsed = topicSchema.safeParse(input)
+  if (!parsed.success) throw new AppError("VALIDATION", zodMessage(parsed.error))
+  const subject = await getDb().subject.findFirst({
+    where: { id: parsed.data.subjectId, organizationId: organization.id },
+  })
+  if (!subject) throw new AppError("NOT_FOUND", "Subject not found.")
+  if (actor.role === "TEACHER") {
+    const taught = await getDb().teacherAssignment.findFirst({
+      where: {
+        organizationId: organization.id,
+        userId: actor.userId,
+        classSubject: { subjectId: subject.id },
+      },
+    })
+    if (!taught) {
+      throw new AppError("FORBIDDEN", "You do not teach this subject.")
+    }
+  }
+  const count = await getDb().syllabusTopic.count({
+    where: { subjectId: subject.id },
+  })
+  return getDb().syllabusTopic.create({
+    data: {
+      organizationId: organization.id,
+      subjectId: subject.id,
+      chapter: parsed.data.chapter,
+      title: parsed.data.title,
+      learningOutcome: parsed.data.learningOutcome,
+      sortOrder: count + 1,
+    },
+  })
+}
+
+const personSchema = z.object({
+  name: z.string().trim().min(2, "Enter a name.").max(80),
+  email: z.email("Enter a valid email."),
+  role: z.enum([
+    "SCHOOL_ADMIN",
+    "PRINCIPAL",
+    "ACADEMIC_COORDINATOR",
+    "EXAM_CONTROLLER",
+    "TEACHER",
+    "LAB_INSTRUCTOR",
+    "INVIGILATOR",
+    "STUDENT",
+  ]),
+  password: z
+    .string()
+    .min(8, "Use at least 8 characters.")
+    .regex(/[A-Za-z]/, "Include a letter.")
+    .regex(/[0-9]/, "Include a number."),
+  classSectionId: z.string().optional(),
+  rollNumber: z.string().optional(),
+})
+
+export async function createPerson(
+  actor: Actor,
+  input: z.input<typeof personSchema>,
+) {
+  assertPermission(actor.role, "user.invite")
+  const organizationId = (await liveOrganization(actor)).id
+  const parsed = personSchema.safeParse(input)
+  if (!parsed.success) throw new AppError("VALIDATION", zodMessage(parsed.error))
+  if (!ASSIGNABLE.includes(parsed.data.role)) {
+    throw new AppError("VALIDATION", "That role cannot be assigned here.")
+  }
+  const email = parsed.data.email.toLowerCase()
+  if (await getDb().user.findUnique({ where: { email } })) {
+    throw new AppError("CONFLICT", "That email already belongs to an account.")
+  }
+  let classSection: { id: string; academicYearId: string } | null = null
+  if (parsed.data.role === "STUDENT") {
+    if (!parsed.data.classSectionId || !parsed.data.rollNumber?.trim()) {
+      throw new AppError(
+        "VALIDATION",
+        "Students need a class and a roll number.",
+      )
+    }
+    classSection = await getDb().classSection.findFirst({
+      where: { id: parsed.data.classSectionId, organizationId },
+    })
+    if (!classSection) throw new AppError("NOT_FOUND", "Class not found.")
+  }
+  const passwordHash = await hashPassword(parsed.data.password)
+  try {
+    return await getDb().$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          name: parsed.data.name,
+          email,
+          passwordHash,
+          status: "ACTIVE",
+        },
+      })
+      await tx.roleAssignment.create({
+        data: {
+          userId: user.id,
+          organizationId,
+          role: parsed.data.role,
+        },
+      })
+      if (classSection) {
+        await tx.enrollment.create({
+          data: {
+            organizationId,
+            academicYearId: classSection.academicYearId,
+            classSectionId: classSection.id,
+            studentId: user.id,
+            rollNumber: parsed.data.rollNumber!.trim(),
+          },
+        })
+      }
+      await writeAudit(tx, {
+        organizationId,
+        actorId: actor.userId,
+        action: "user.role.assign",
+        targetType: "user",
+        targetId: user.id,
+        metadata: { role: parsed.data.role, email },
+      })
+      return { userId: user.id }
+    })
+  } catch (error) {
+    rethrowKnown(error, "Could not add that person. Check the roll number.")
+  }
+}
+
+export async function listPeople(actor: Actor) {
+  assertPermission(actor.role, "user.view")
+  const organizationId = requireOrg(actor)
+  return getDb().roleAssignment.findMany({
+    where: { organizationId, active: true },
+    include: {
+      user: true,
+    },
+    orderBy: [{ role: "asc" }, { user: { name: "asc" } }],
+  })
+}
+
+export async function deactivatePerson(actor: Actor, userId: string) {
+  assertPermission(actor.role, "user.deactivate")
+  const organizationId = (await liveOrganization(actor)).id
+  if (userId === actor.userId) {
+    throw new AppError("VALIDATION", "You cannot deactivate your own account.")
+  }
+  const membership = await getDb().roleAssignment.findFirst({
+    where: { organizationId, userId, active: true },
+    include: { user: true },
+  })
+  if (!membership) throw new AppError("NOT_FOUND", "Person not found.")
+  const adminCount = await getDb().roleAssignment.count({
+    where: {
+      organizationId,
+      role: "SCHOOL_ADMIN",
+      active: true,
+      user: { status: "ACTIVE" },
+    },
+  })
+  if (membership.role === "SCHOOL_ADMIN" && membership.user.status === "ACTIVE" && adminCount <= 1) {
+    throw new AppError(
+      "VALIDATION",
+      "A school needs at least one active school admin.",
+    )
+  }
+  await getDb().$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: userId },
+      data: { status: "DEACTIVATED" },
+    })
+    await writeAudit(tx, {
+      organizationId,
+      actorId: actor.userId,
+      action: "user.deactivate",
+      targetType: "user",
+      targetId: userId,
+      metadata: { email: membership.user.email },
+    })
+  })
+}
+
+const settingsSchema = z.object({
+  city: z.string().trim().max(80),
+  board: z.string().trim().min(2).max(40),
+  answerKeyAfterPublish: z.boolean(),
+})
+
+export async function updateSchoolSettings(
+  actor: Actor,
+  input: z.input<typeof settingsSchema>,
+) {
+  assertPermission(actor.role, "school.update")
+  const organization = await liveOrganization(actor)
+  const parsed = settingsSchema.safeParse(input)
+  if (!parsed.success) throw new AppError("VALIDATION", zodMessage(parsed.error))
+  await getDb().$transaction(async (tx) => {
+    await tx.organization.update({
+      where: { id: organization.id },
+      data: { city: parsed.data.city, board: parsed.data.board },
+    })
+    await tx.organizationSettings.upsert({
+      where: { organizationId: organization.id },
+      update: { answerKeyAfterPublish: parsed.data.answerKeyAfterPublish },
+      create: {
+        organizationId: organization.id,
+        answerKeyAfterPublish: parsed.data.answerKeyAfterPublish,
+      },
+    })
+    await writeAudit(tx, {
+      organizationId: organization.id,
+      actorId: actor.userId,
+      action: "school.update",
+      targetType: "organization",
+      targetId: organization.id,
+      metadata: {
+        city: parsed.data.city,
+        board: parsed.data.board,
+        answerKeyAfterPublish: parsed.data.answerKeyAfterPublish,
+      },
+    })
+  })
+}
+
+export async function topicsForSubjects(actor: Actor, subjectIds: string[]) {
+  const organizationId = requireOrg(actor)
+  if (subjectIds.length === 0) return []
+  if (actor.role === "TEACHER" || actor.role === "LAB_INSTRUCTOR") {
+    const taught = await getDb().teacherAssignment.findMany({
+      where: { organizationId, userId: actor.userId },
+      include: { classSubject: true },
+    })
+    const allowed = new Set(taught.map((row) => row.classSubject.subjectId))
+    if (subjectIds.some((id) => !allowed.has(id))) {
+      throw new AppError("FORBIDDEN", "You do not teach this subject.")
+    }
+  }
+  return getDb().syllabusTopic.findMany({
+    where: { organizationId, subjectId: { in: subjectIds } },
+    orderBy: [{ chapter: "asc" }, { sortOrder: "asc" }],
+  })
+}
+
+export async function teacherOfferings(actor: Actor) {
+  const organizationId = requireOrg(actor)
+  return getDb().teacherAssignment.findMany({
+    where: { organizationId, userId: actor.userId },
+    include: {
+      classSubject: { include: { classSection: true, subject: true } },
+    },
+  })
+}

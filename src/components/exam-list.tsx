@@ -1,0 +1,66 @@
+import Link from "next/link"
+import { StatusPill } from "@/components/status-pill"
+import { classLabel } from "@/lib/labels"
+
+export function ExamList({
+  exams,
+  hrefFor,
+}: {
+  exams: {
+    id: string
+    title: string
+    status: string
+    totalMarks: number
+    durationMinutes: number
+    subjectName: string
+    gradeLabel: string
+    division: string
+    questionCount: number
+    assigned: number
+    submitted: number
+  }[]
+  hrefFor?: (exam: { id: string; status: string }) => string | null
+}) {
+  if (exams.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-border bg-card p-5 text-sm text-muted-foreground">
+        No papers yet. A teacher generates one from the question bank, then the examination controller approves it.
+      </p>
+    )
+  }
+  return (
+    <ul className="space-y-3">
+      {exams.map((exam) => {
+        const href = hrefFor?.(exam)
+        const body = (
+          <>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p className="font-heading text-xl">{exam.title}</p>
+                <p className="text-sm text-muted-foreground">
+                  {exam.subjectName} · {classLabel(exam.gradeLabel, exam.division)} · {exam.totalMarks} marks · {exam.durationMinutes} min
+                </p>
+              </div>
+              <StatusPill value={exam.status} />
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {exam.questionCount} questions
+              {exam.assigned > 0 ? ` · ${exam.submitted} of ${exam.assigned} scripts submitted` : ""}
+            </p>
+          </>
+        )
+        return (
+          <li key={exam.id} className="rounded-xl border border-border bg-card p-4">
+            {href ? (
+              <Link href={href} className="block hover:opacity-90">
+                {body}
+              </Link>
+            ) : (
+              body
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}

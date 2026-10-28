@@ -1,0 +1,380 @@
+"use server"
+
+import { redirect } from "next/navigation"
+import { requireActor, login, logout, switchRole } from "@/server/auth"
+import { field, fields, runAction, type ActionState } from "@/server/action"
+
+async function done(work: () => Promise<void>, notice: string): Promise<ActionState> {
+  const result = await runAction(work)
+  return result ?? { notice }
+}
+import { homeForRole } from "@/lib/labels"
+import {
+  activateSchool,
+  archiveSchool,
+  createSchool,
+  suspendSchool,
+} from "@/server/services/platform"
+import {
+  assignTeacher,
+  createAcademicYear,
+  createClassSection,
+  createClassSubject,
+  createPerson,
+  createSubject,
+  createTopic,
+  deactivatePerson,
+  enrollStudent,
+  updateSchoolSettings,
+} from "@/server/services/academic"
+import { createBankQuestion } from "@/server/services/questions"
+import {
+  approveExam,
+  cancelExam,
+  closeExam,
+  generatePaper,
+  openExam,
+  publishResults,
+  regenerateExamQuestion,
+  returnToTeacher,
+  submitForReview,
+  updateExamQuestion,
+  withdrawToDraft,
+} from "@/server/services/exams"
+import { saveAnswer, startAttempt, submitAttempt } from "@/server/services/attempts"
+import { reviewGrade } from "@/server/services/grading"
+
+export async function loginAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const actor = await login(field(formData, "email"), field(formData, "password"))
+    redirect(homeForRole(actor.role))
+  })
+}
+
+export async function logoutAction(): Promise<ActionState> {
+  await logout()
+  redirect("/login")
+}
+
+export async function switchRoleAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await requireActor()
+    const role = await switchRole(field(formData, "assignmentId"))
+    redirect(homeForRole(role))
+  })
+}
+
+export async function createSchoolAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const actor = await requireActor(["SUPERADMIN"])
+    const created = await createSchool(actor, {
+      name: field(formData, "name"),
+      slug: field(formData, "slug"),
+      code: field(formData, "code"),
+      city: field(formData, "city"),
+      board: field(formData, "board"),
+      adminName: field(formData, "adminName"),
+      adminEmail: field(formData, "adminEmail"),
+      adminPassword: field(formData, "adminPassword"),
+    })
+    redirect(`/platform/schools/${created.organizationId}`)
+  })
+}
+
+export async function activateSchoolAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor(["SUPERADMIN"])
+    await activateSchool(actor, field(formData, "schoolId"))
+  }, "School is active.")
+}
+
+export async function suspendSchoolAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor(["SUPERADMIN"])
+    await suspendSchool(actor, field(formData, "schoolId"), field(formData, "reason"))
+  }, "School is suspended.")
+}
+
+export async function archiveSchoolAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor(["SUPERADMIN"])
+    await archiveSchool(actor, field(formData, "schoolId"), field(formData, "reason"))
+  }, "School is archived.")
+}
+
+export async function createYearAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await createAcademicYear(actor, {
+      name: field(formData, "name"),
+      startsOn: field(formData, "startsOn"),
+      endsOn: field(formData, "endsOn"),
+    })
+  }, "Academic year added.")
+}
+
+export async function createClassAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await createClassSection(actor, {
+      academicYearId: field(formData, "academicYearId"),
+      gradeLabel: field(formData, "gradeLabel"),
+      division: field(formData, "division"),
+    })
+  }, "Class added.")
+}
+
+export async function createSubjectAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await createSubject(actor, {
+      name: field(formData, "name"),
+      code: field(formData, "code"),
+    })
+  }, "Subject added.")
+}
+
+export async function offerSubjectAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await createClassSubject(actor, field(formData, "classSectionId"), field(formData, "subjectId"))
+  }, "Subject offered to that class.")
+}
+
+export async function assignTeacherAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await assignTeacher(actor, field(formData, "classSubjectId"), field(formData, "teacherId"))
+  }, "Teacher assigned.")
+}
+
+export async function enrollAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await enrollStudent(actor, {
+      classSectionId: field(formData, "classSectionId"),
+      studentId: field(formData, "studentId"),
+      rollNumber: field(formData, "rollNumber"),
+    })
+  }, "Student enrolled.")
+}
+
+export async function createTopicAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await createTopic(actor, {
+      subjectId: field(formData, "subjectId"),
+      chapter: field(formData, "chapter"),
+      title: field(formData, "title"),
+      learningOutcome: field(formData, "learningOutcome"),
+    })
+  }, "Chapter added.")
+}
+
+export async function createPersonAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const actor = await requireActor()
+    await createPerson(actor, {
+      name: field(formData, "name"),
+      email: field(formData, "email"),
+      role: field(formData, "role") as "TEACHER",
+      password: field(formData, "password"),
+      classSectionId: field(formData, "classSectionId") || undefined,
+      rollNumber: field(formData, "rollNumber") || undefined,
+    })
+    redirect("/school/people")
+  })
+}
+
+export async function deactivateAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await deactivatePerson(actor, field(formData, "userId"))
+  }, "Account deactivated.")
+}
+
+export async function updateSettingsAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await updateSchoolSettings(actor, {
+      city: field(formData, "city"),
+      board: field(formData, "board"),
+      answerKeyAfterPublish: formData.get("answerKeyAfterPublish") === "on",
+    })
+  }, "Settings saved.")
+}
+
+export async function createQuestionAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const actor = await requireActor()
+    const type = field(formData, "type") as "MCQ" | "SHORT" | "DESCRIPTIVE"
+    const options =
+      type === "MCQ"
+        ? [0, 1, 2, 3].map((index) => ({
+            text: field(formData, `option${index}`),
+            isCorrect: field(formData, "correct") === String(index),
+          }))
+        : []
+    await createBankQuestion(actor, {
+      subjectId: field(formData, "subjectId"),
+      topicId: field(formData, "topicId") || undefined,
+      type,
+      difficulty: field(formData, "difficulty") as "easy",
+      stem: field(formData, "stem"),
+      marks: Number(field(formData, "marks")),
+      answerKey: field(formData, "answerKey"),
+      explanation: field(formData, "explanation"),
+      options,
+    })
+    redirect("/teach/questions")
+  })
+}
+
+export async function generatePaperAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const actor = await requireActor()
+    const created = await generatePaper(actor, {
+      classSectionId: field(formData, "classSectionId"),
+      subjectId: field(formData, "subjectId"),
+      topicIds: fields(formData, "topicIds"),
+      title: field(formData, "title"),
+      totalMarks: Number(field(formData, "totalMarks")),
+      durationMinutes: Number(field(formData, "durationMinutes")),
+      difficulty: field(formData, "difficulty") as "moderate",
+      language: "en",
+    })
+    redirect(`/teach/papers/${created.examId}`)
+  })
+}
+
+export async function updateQuestionAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    const type = field(formData, "type")
+    const options =
+      type === "MCQ"
+        ? [0, 1, 2, 3].map((index) => ({
+            text: field(formData, `option${index}`),
+            isCorrect: field(formData, "correct") === String(index),
+          }))
+        : []
+    await updateExamQuestion(actor, field(formData, "examQuestionId"), {
+      stem: field(formData, "stem"),
+      marks: Number(field(formData, "marks")),
+      answerKey: field(formData, "answerKey"),
+      explanation: field(formData, "explanation"),
+      options,
+    })
+  }, "Question saved.")
+}
+
+export async function regenerateAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await regenerateExamQuestion(actor, field(formData, "examQuestionId"))
+  }, "Question replaced.")
+}
+
+export async function submitReviewAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await submitForReview(actor, field(formData, "examId"))
+  }, "Sent for review.")
+}
+
+export async function withdrawAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await withdrawToDraft(actor, field(formData, "examId"))
+  }, "Paper is a draft again.")
+}
+
+export async function returnPaperAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await returnToTeacher(actor, field(formData, "examId"), field(formData, "reason"))
+  }, "Returned to the teacher.")
+}
+
+export async function approveAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await approveExam(actor, field(formData, "examId"))
+  }, "Paper approved. Question versions are frozen.")
+}
+
+export async function openExamAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await openExam(actor, field(formData, "examId"))
+  }, "Exam is live.")
+}
+
+export async function closeExamAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await closeExam(actor, field(formData, "examId"))
+  }, "Exam is closed.")
+}
+
+export async function cancelExamAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await cancelExam(actor, field(formData, "examId"), field(formData, "reason"))
+  }, "Exam cancelled.")
+}
+
+export async function publishAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await publishResults(actor, field(formData, "examId"), field(formData, "reason"))
+  }, "Results published.")
+}
+
+export async function startExamAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const actor = await requireActor(["STUDENT"])
+    const examId = field(formData, "examId")
+    await startAttempt(actor, examId)
+    redirect(`/learn/exams/${examId}`)
+  })
+}
+
+export async function saveAnswerAction(input: {
+  attemptId: string
+  examQuestionId: string
+  responseText: string
+  selectedOptionId: string | null
+}) {
+  try {
+    const actor = await requireActor(["STUDENT"])
+    return await saveAnswer(actor, input)
+  } catch (error) {
+    const { unstable_rethrow } = await import("next/navigation")
+    unstable_rethrow(error)
+    const { AppError } = await import("@/server/errors")
+    if (error instanceof AppError) return { error: error.message, savedAt: "", remainingSeconds: null }
+    console.error(error)
+    return { error: "Could not save that answer.", savedAt: "", remainingSeconds: null }
+  }
+}
+
+export async function submitAttemptAction(attemptId: string, examId: string): Promise<ActionState> {
+  return runAction(async () => {
+    const actor = await requireActor(["STUDENT"])
+    await submitAttempt(actor, attemptId)
+    redirect(`/learn/exams/${examId}`)
+  })
+}
+
+export async function reviewGradeAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await reviewGrade(
+      actor,
+      field(formData, "gradeId"),
+      Number(field(formData, "finalMarks")),
+      field(formData, "reason"),
+    )
+  }, "Official mark saved.")
+}
