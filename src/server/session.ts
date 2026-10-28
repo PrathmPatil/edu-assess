@@ -1,9 +1,12 @@
 import { createHash, randomBytes } from "node:crypto"
 import type { Role } from "@prisma/client"
 import type { Actor } from "@/server/actor"
+import type { ClientSystem } from "@/server/client-system"
 import { getDb } from "@/server/db"
 import { AppError } from "@/server/errors"
 import { verifyPassword } from "@/server/passwords"
+
+export const SESSION_COOKIE = "pariksha_session"
 
 const ROLE_PRIORITY: Role[] = [
   "SUPERADMIN",
@@ -111,7 +114,7 @@ export async function authenticate(
   }
 }
 
-export async function createSession(actor: Actor) {
+export async function createSession(actor: Actor, system?: ClientSystem) {
   const token = randomBytes(32).toString("hex")
   await getDb().session.create({
     data: {
@@ -120,6 +123,11 @@ export async function createSession(actor: Actor) {
       role: actor.role,
       organizationId: actor.organizationId,
       expiresAt: new Date(Date.now() + 12 * 60 * 60 * 1000),
+      ipAddress: (system?.ipAddress ?? "").slice(0, 80),
+      userAgent: (system?.userAgent ?? "").slice(0, 400),
+      browser: (system?.browser ?? "").slice(0, 40),
+      os: (system?.os ?? "").slice(0, 40),
+      device: (system?.device ?? "").slice(0, 40),
     },
   })
   return token

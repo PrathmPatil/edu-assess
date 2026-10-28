@@ -8,8 +8,8 @@ This slice is the examination path for many schools on one platform. It is not a
 
 ## What you can do
 
-- **Superadmin** creates a school, then activates, suspends, or archives it. The platform list shows counts, not student scripts or answer keys.
-- **School admin** adds the academic year, classes, subjects, teachers, students, parents, and invigilators. A pasted syllabus becomes chapters. Settings turn viva, practicals, and the parent portal on or off, and set how long answer text is kept.
+- **Superadmin** creates a school, then activates, suspends, or archives it. The platform list shows counts, not student scripts or answer keys. Platform activity includes every school’s API calls and failed sign-ins for unknown emails. Passwords are not written to the log.
+- **School admin** adds the academic year, classes, subjects, teachers, students, parents, and invigilators. A pasted syllabus becomes chapters. Settings turn viva, practicals, and the parent portal on or off, and set how long answer text is kept. Activity lists each API status with the browser, system, device, and address captured at sign-in.
 - **Teacher** keeps a question bank, generates a draft, edits or replaces questions, and sends it for review. The marking queue shows suggestions separately from the official mark. With viva or practicals on, the same teacher schedules an oral and a lab task.
 - **Examination controller** returns, approves, schedules, opens, closes, or cancels a paper, reopens one submitted script with a reason, and publishes results only when every submitted script has a confirmed mark. After publish, the class sheet is a table of marks.
 - **Invigilator** sees who has started and who has submitted. The desk does not include the paper or the answer key.

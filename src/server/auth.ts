@@ -9,11 +9,13 @@ import {
   authenticate,
   createSession,
   destroySession,
+  SESSION_COOKIE,
   switchSessionRole,
 } from "@/server/session"
 import { homeForRole } from "@/lib/labels"
+import { readClientSystem } from "@/server/client-system"
 
-export const SESSION_COOKIE = "pariksha_session"
+export { SESSION_COOKIE }
 
 async function readToken() {
   return (await cookies()).get(SESSION_COOKIE)?.value ?? null
@@ -34,7 +36,8 @@ export async function requireActor(roles?: Role[]) {
 
 export async function login(email: string, password: string) {
   const actor = await authenticate(email, password)
-  const token = await createSession(actor)
+  const system = await readClientSystem()
+  const token = await createSession(actor, system)
   const jar = await cookies()
   jar.set(SESSION_COOKIE, token, {
     httpOnly: true,

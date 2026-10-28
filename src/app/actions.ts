@@ -1,8 +1,9 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { redirect } from "next/navigation"
+import { redirect, unstable_rethrow } from "next/navigation"
 import { requireActor, login, logout, switchRole } from "@/server/auth"
+import { isRedirectError, recordAccess, statusForError } from "@/server/access-log"
 import { field, fields, runAction, type ActionState } from "@/server/action"
 
 async function done(work: () => Promise<void>, notice: string): Promise<ActionState> {
@@ -52,15 +53,20 @@ import {
 } from "@/server/services/exams"
 
 export async function loginAction(_state: ActionState, formData: FormData): Promise<ActionState> {
-  return runAction(async () => {
-    const actor = await login(field(formData, "email"), field(formData, "password"))
-    redirect(homeForRole(actor.role))
-  })
+  return runAction(
+    async () => {
+      const actor = await login(field(formData, "email"), field(formData, "password"))
+      redirect(homeForRole(actor.role))
+    },
+    { action: "login", email: field(formData, "email") },
+  )
 }
 
 export async function logoutAction(): Promise<ActionState> {
-  await logout()
-  redirect("/login")
+  return runAction(async () => {
+    await logout()
+    redirect("/login")
+  }, { action: "logout" })
 }
 
 export async function switchRoleAction(_state: ActionState, formData: FormData): Promise<ActionState> {
@@ -358,16 +364,36 @@ export async function saveAnswerAction(input: {
   responseText: string
   selectedOptionId: string | null
 }) {
+  const started = Date.now()
   try {
     const actor = await requireActor(["STUDENT"])
-    return await saveAnswer(actor, input)
+    const saved = await saveAnswer(actor, input)
+    await recordAccess({
+      action: "saveAnswer",
+      statusCode: 200,
+      status: "OK",
+      durationMs: Date.now() - started,
+      email: actor.email,
+    })
+    return saved
   } catch (error) {
-    const { unstable_rethrow } = await import("next/navigation")
-    unstable_rethrow(error)
-    const { AppError } = await import("@/server/errors")
-    if (error instanceof AppError) return { error: error.message, savedAt: "", remainingSeconds: null }
-    console.error(error)
-    return { error: "Could not save that answer.", savedAt: "", remainingSeconds: null }
+    if (isRedirectError(error)) {
+      await recordAccess({
+        action: "saveAnswer",
+        statusCode: 303,
+        status: "REDIRECT",
+        durationMs: Date.now() - started,
+      })
+      unstable_rethrow(error)
+    }
+    const failure = statusForError(error)
+    await recordAccess({
+      action: "saveAnswer",
+      ...failure,
+      durationMs: Date.now() - started,
+    })
+    if (failure.statusCode === 500) console.error(error)
+    return { error: failure.message, savedAt: "", remainingSeconds: null }
   }
 }
 

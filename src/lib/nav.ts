@@ -13,6 +13,7 @@ export function linksFor(
       return [
         { href: "/platform", label: "Schools" },
         { href: "/platform/audit", label: "Audit" },
+        { href: "/platform/activity", label: "Activity" },
       ]
     case "SCHOOL_ADMIN":
       return [
@@ -22,6 +23,7 @@ export function linksFor(
         { href: "/school/exams", label: "Exams" },
         { href: "/school/settings", label: "Settings" },
         { href: "/school/audit", label: "Audit" },
+        { href: "/school/activity", label: "Activity" },
       ]
     case "PRINCIPAL":
       return [
@@ -30,6 +32,7 @@ export function linksFor(
         { href: "/school/people", label: "People" },
         { href: "/school/exams", label: "Exams" },
         { href: "/school/audit", label: "Audit" },
+        { href: "/school/activity", label: "Activity" },
       ]
     case "ACADEMIC_COORDINATOR":
       return [
@@ -43,6 +46,7 @@ export function linksFor(
         { href: "/control", label: "Exam board" },
         { href: "/control/grading", label: "Marking" },
         { href: "/control/audit", label: "Audit" },
+        { href: "/control/activity", label: "Activity" },
       ]
     case "TEACHER":
       return [
