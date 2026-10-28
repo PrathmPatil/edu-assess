@@ -24,7 +24,7 @@ function Landing() {
     <div className="ruled min-h-screen">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-6">
         <p className="font-heading text-2xl text-primary">Pariksha</p>
-        <Button render={<Link href="/login" />} className="h-10 px-4">
+        <Button nativeButton={false} render={<Link href="/login" />} className="h-10 px-4">
           Sign in
         </Button>
       </header>
@@ -40,7 +40,7 @@ function Landing() {
             A teacher drafts the paper. A validator checks the marks, the options, and the answer key. An examination controller approves it. Students sit it on a server-side clock. Marks are not released until a person signs them off.
           </p>
           <div className="mt-6 flex gap-3">
-            <Button render={<Link href="/login" />} className="h-10 px-4">
+            <Button nativeButton={false} render={<Link href="/login" />} className="h-10 px-4">
               Open a workspace
             </Button>
           </div>

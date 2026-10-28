@@ -27,7 +27,7 @@ async function PlatformHome() {
             You can create and suspend schools. Student scripts stay inside the school workspace.
           </p>
         </div>
-        <Button render={<Link href="/platform/schools/new" />} className="h-10 px-4">
+        <Button nativeButton={false} render={<Link href="/platform/schools/new" />} className="h-10 px-4">
           New school
         </Button>
       </div>

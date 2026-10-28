@@ -30,7 +30,7 @@ async function People() {
           </p>
         </div>
         {workspace.canManagePeople ? (
-          <Button render={<Link href="/school/people/new" />} className="h-10 px-4">
+          <Button nativeButton={false} render={<Link href="/school/people/new" />} className="h-10 px-4">
             Add person
           </Button>
         ) : null}

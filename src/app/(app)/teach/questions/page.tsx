@@ -47,7 +47,7 @@ async function Questions() {
           </p>
         </div>
         {canAuthor ? (
-          <Button render={<Link href="/teach/questions/new" />} className="h-10 px-4">
+          <Button nativeButton={false} render={<Link href="/teach/questions/new" />} className="h-10 px-4">
             New question
           </Button>
         ) : null}
