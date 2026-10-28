@@ -34,5 +34,5 @@ async function Paper({ params }: { params: Promise<{ id: string }> }) {
       </p>
     )
   }
-  return <PaperSheet exam={exam} author={actor.role === "TEACHER"} />
+  return <PaperSheet exam={exam} author={actor.role === "TEACHER"} sheetHref={`/teach/papers/${exam.id}/print`} resultsHref={exam.status === "PUBLISHED" ? `/teach/papers/${exam.id}/results` : undefined} />
 }

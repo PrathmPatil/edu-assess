@@ -15,12 +15,15 @@ const ROLES = [
   "INVIGILATOR",
   "SCHOOL_ADMIN",
   "STUDENT",
+  "PARENT",
 ] as const
 
 export function PersonForm({
   classes,
+  students,
 }: {
   classes: { id: string; label: string }[]
+  students: { id: string; name: string }[]
 }) {
   const [role, setRole] = useState<(typeof ROLES)[number]>("TEACHER")
   return (
@@ -64,6 +67,18 @@ export function PersonForm({
             <Input name="rollNumber" required className="h-10" />
           </Field>
         </>
+      ) : null}
+      {role === "PARENT" ? (
+        <Field label="Child" hint="This parent can open that student’s published results, and nothing else.">
+          <Select name="studentId" required defaultValue={students[0]?.id ?? ""}>
+            {students.length === 0 ? <option value="">Enrol a student first</option> : null}
+            {students.map((student) => (
+              <option key={student.id} value={student.id}>
+                {student.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
       ) : null}
       <SubmitButton pendingLabel="Adding…">Add person</SubmitButton>
     </ActionForm>

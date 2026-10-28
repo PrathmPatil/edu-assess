@@ -6,6 +6,7 @@ import {
   createTopicAction,
   createYearAction,
   enrollAction,
+  importSyllabusAction,
   offerSubjectAction,
 } from "@/app/actions"
 import { ActionForm, Field, Select, SubmitButton } from "@/components/forms"
@@ -16,6 +17,7 @@ import { formatDate } from "@/lib/format"
 import { requireActor } from "@/server/auth"
 import { roleHas } from "@/server/permissions"
 import { getWorkspace } from "@/server/services/academic"
+import { listSyllabusDocuments } from "@/server/services/syllabus"
 
 export const metadata = { title: "Academics" }
 
@@ -33,6 +35,7 @@ async function Academics() {
   const canEdit = workspace.canManageAcademics
   const canEnroll = roleHas(actor.role, "enrollment.manage")
   const { years, classes, subjects, offerings, enrollments, topics, teachers, students } = workspace
+  const documents = await listSyllabusDocuments(actor)
 
   return (
     <div className="space-y-8">
@@ -302,6 +305,47 @@ async function Academics() {
               <Textarea name="learningOutcome" required minLength={8} className="min-h-20" />
             </Field>
             <SubmitButton pendingLabel="Adding…">Add chapter</SubmitButton>
+          </ActionForm>
+        ) : null}
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-2">
+        <div className="space-y-3">
+          <h2 className="font-heading text-xl">Uploaded syllabi</h2>
+          {documents.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Paste a syllabus and each chapter heading becomes a topic the paper generator can use.
+            </p>
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {documents.map((document) => (
+                <li key={document.id} className="rounded-lg border border-border bg-card px-3 py-2">
+                  {document.title}
+                  <span className="block text-muted-foreground">{document.subject.name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {canEdit ? (
+          <ActionForm action={importSyllabusAction} className="grid gap-3 rounded-xl border border-border bg-card p-4">
+            <h2 className="font-heading text-xl">Paste a syllabus</h2>
+            <Field label="Subject">
+              <Select name="subjectId" required defaultValue={subjects[0]?.id ?? ""}>
+                {subjects.map((subject) => (
+                  <option key={subject.id} value={subject.id}>
+                    {subject.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Title">
+              <Input name="title" required minLength={3} className="h-10" placeholder="Class 10 Physics 2026–27" />
+            </Field>
+            <Field label="Text" hint="Start each chapter with a line like “Chapter 1 Motion” or “1. Motion”.">
+              <Textarea name="body" required minLength={20} className="min-h-36" />
+            </Field>
+            <SubmitButton pendingLabel="Reading…">Add chapters</SubmitButton>
           </ActionForm>
         ) : null}
       </section>

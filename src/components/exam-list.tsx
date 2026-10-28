@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { StatusPill } from "@/components/status-pill"
+import { formatWhen } from "@/lib/format"
 import { classLabel } from "@/lib/labels"
 
 export function ExamList({
@@ -18,6 +19,8 @@ export function ExamList({
     questionCount: number
     assigned: number
     submitted: number
+    scheduledOpenAt?: Date | null
+    scheduledCloseAt?: Date | null
   }[]
   hrefFor?: (exam: { id: string; status: string }) => string | null
 }) {
@@ -46,6 +49,8 @@ export function ExamList({
             <p className="mt-2 text-sm text-muted-foreground">
               {exam.questionCount} questions
               {exam.assigned > 0 ? ` · ${exam.submitted} of ${exam.assigned} scripts submitted` : ""}
+              {exam.scheduledOpenAt ? ` · opens ${formatWhen(exam.scheduledOpenAt)}` : ""}
+              {exam.scheduledCloseAt ? ` · closes ${formatWhen(exam.scheduledCloseAt)}` : ""}
             </p>
           </>
         )

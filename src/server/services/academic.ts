@@ -17,6 +17,7 @@ const ASSIGNABLE: Role[] = [
   "LAB_INSTRUCTOR",
   "INVIGILATOR",
   "STUDENT",
+  "PARENT",
 ]
 
 function can(actor: Actor, permission: Permission) {
@@ -375,6 +376,7 @@ const personSchema = z.object({
     "LAB_INSTRUCTOR",
     "INVIGILATOR",
     "STUDENT",
+    "PARENT",
   ]),
   password: z
     .string()
@@ -383,6 +385,7 @@ const personSchema = z.object({
     .regex(/[0-9]/, "Include a number."),
   classSectionId: z.string().optional(),
   rollNumber: z.string().optional(),
+  studentId: z.string().optional(),
 })
 
 export async function createPerson(
@@ -413,6 +416,17 @@ export async function createPerson(
     })
     if (!classSection) throw new AppError("NOT_FOUND", "Class not found.")
   }
+  let linkedStudentId: string | null = null
+  if (parsed.data.role === "PARENT") {
+    if (!parsed.data.studentId) {
+      throw new AppError("VALIDATION", "Choose the student this parent can see.")
+    }
+    const student = await getDb().enrollment.findFirst({
+      where: { organizationId, studentId: parsed.data.studentId },
+    })
+    if (!student) throw new AppError("NOT_FOUND", "Student not found.")
+    linkedStudentId = student.studentId
+  }
   const passwordHash = await hashPassword(parsed.data.password)
   try {
     return await getDb().$transaction(async (tx) => {
@@ -439,6 +453,15 @@ export async function createPerson(
             classSectionId: classSection.id,
             studentId: user.id,
             rollNumber: parsed.data.rollNumber!.trim(),
+          },
+        })
+      }
+      if (linkedStudentId) {
+        await tx.parentLink.create({
+          data: {
+            organizationId,
+            parentId: user.id,
+            studentId: linkedStudentId,
           },
         })
       }
@@ -514,6 +537,10 @@ const settingsSchema = z.object({
   city: z.string().trim().max(80),
   board: z.string().trim().min(2).max(40),
   answerKeyAfterPublish: z.boolean(),
+  vivaEnabled: z.boolean(),
+  practicalsEnabled: z.boolean(),
+  parentPortalEnabled: z.boolean(),
+  scriptRetentionDays: z.coerce.number().int().min(30).max(3650),
 })
 
 export async function updateSchoolSettings(
@@ -531,10 +558,20 @@ export async function updateSchoolSettings(
     })
     await tx.organizationSettings.upsert({
       where: { organizationId: organization.id },
-      update: { answerKeyAfterPublish: parsed.data.answerKeyAfterPublish },
+      update: {
+        answerKeyAfterPublish: parsed.data.answerKeyAfterPublish,
+        vivaEnabled: parsed.data.vivaEnabled,
+        practicalsEnabled: parsed.data.practicalsEnabled,
+        parentPortalEnabled: parsed.data.parentPortalEnabled,
+        scriptRetentionDays: parsed.data.scriptRetentionDays,
+      },
       create: {
         organizationId: organization.id,
         answerKeyAfterPublish: parsed.data.answerKeyAfterPublish,
+        vivaEnabled: parsed.data.vivaEnabled,
+        practicalsEnabled: parsed.data.practicalsEnabled,
+        parentPortalEnabled: parsed.data.parentPortalEnabled,
+        scriptRetentionDays: parsed.data.scriptRetentionDays,
       },
     })
     await writeAudit(tx, {
@@ -547,6 +584,10 @@ export async function updateSchoolSettings(
         city: parsed.data.city,
         board: parsed.data.board,
         answerKeyAfterPublish: parsed.data.answerKeyAfterPublish,
+        vivaEnabled: parsed.data.vivaEnabled,
+        practicalsEnabled: parsed.data.practicalsEnabled,
+        parentPortalEnabled: parsed.data.parentPortalEnabled,
+        scriptRetentionDays: parsed.data.scriptRetentionDays,
       },
     })
   })

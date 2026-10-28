@@ -1,3 +1,4 @@
+import Link from "next/link"
 import {
   regenerateAction,
   submitReviewAction,
@@ -21,9 +22,15 @@ function engineName(meta: unknown) {
 export function PaperSheet({
   exam,
   author,
+  revealKey = true,
+  sheetHref,
+  resultsHref,
 }: {
   exam: AuthoringExam
   author: boolean
+  revealKey?: boolean
+  sheetHref?: string
+  resultsHref?: string
 }) {
   const drafting = author && exam.status === "DRAFT"
   const numbers = new Map(exam.items.map((item, index) => [item.id, index + 1]))
@@ -44,6 +51,16 @@ export function PaperSheet({
         </div>
         <div className="flex items-center gap-2 print:hidden">
           <StatusPill value={exam.status} />
+          {sheetHref ? (
+            <Link href={sheetHref} className="text-sm text-primary">
+              Student sheet
+            </Link>
+          ) : null}
+          {resultsHref ? (
+            <Link href={resultsHref} className="text-sm text-primary">
+              Class results
+            </Link>
+          ) : null}
           <PrintButton />
         </div>
       </div>
@@ -154,17 +171,21 @@ export function PaperSheet({
                             <li key={option.id}>
                               <span className="font-medium">{option.label}. </span>
                               {option.text}
-                              {option.isCorrect ? (
+                              {revealKey && option.isCorrect ? (
                                 <span className="ml-2 text-xs text-primary">Correct</span>
                               ) : null}
                             </li>
                           ))}
                         </ul>
                       ) : null}
-                      <div className="rounded-lg border border-dashed border-border bg-background px-3 py-2 text-sm">
-                        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Answer key</p>
-                        <p className="mt-1 whitespace-pre-wrap">{version.answerKey || "No answer key"}</p>
-                      </div>
+                      {revealKey ? (
+                        <div className="rounded-lg border border-dashed border-border bg-background px-3 py-2 text-sm">
+                          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Answer key</p>
+                          <p className="mt-1 whitespace-pre-wrap">{version.answerKey || "No answer key"}</p>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">Answer space</p>
+                      )}
                     </div>
                   )}
                   {drafting ? (

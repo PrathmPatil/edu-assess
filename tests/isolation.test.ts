@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import type { Actor } from "@/server/actor"
 import { getDb } from "@/server/db"
 import { hashPassword } from "@/server/passwords"
+import { emptyDatabase } from "../prisma/wipe"
 import { authenticate } from "@/server/session"
 import {
   assignTeacher,
@@ -26,33 +27,6 @@ import {
 import { getGradeReview, reviewGrade } from "@/server/services/grading"
 import { activateSchool, createSchool, suspendSchool } from "@/server/services/platform"
 import { createBankQuestion } from "@/server/services/questions"
-
-async function emptyDatabase() {
-  const db = getDb()
-  await db.auditLog.deleteMany()
-  await db.gradeEntry.deleteMany()
-  await db.attemptAnswer.deleteMany()
-  await db.examAttempt.deleteMany()
-  await db.examQuestion.deleteMany()
-  await db.examSection.deleteMany()
-  await db.examTopic.deleteMany()
-  await db.exam.deleteMany()
-  await db.questionOption.deleteMany()
-  await db.questionVersion.deleteMany()
-  await db.question.deleteMany()
-  await db.syllabusTopic.deleteMany()
-  await db.teacherAssignment.deleteMany()
-  await db.classSubject.deleteMany()
-  await db.enrollment.deleteMany()
-  await db.classSection.deleteMany()
-  await db.subject.deleteMany()
-  await db.academicYear.deleteMany()
-  await db.session.deleteMany()
-  await db.roleAssignment.deleteMany()
-  await db.organizationSettings.deleteMany()
-  await db.user.deleteMany()
-  await db.organization.deleteMany()
-}
 
 async function platformActor(): Promise<Actor> {
   const user = await getDb().user.create({

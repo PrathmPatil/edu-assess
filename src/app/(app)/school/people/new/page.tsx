@@ -32,6 +32,7 @@ async function NewPerson() {
             id: item.id,
             label: `${classLabel(item.gradeLabel, item.division)} · ${item.academicYear.name}`,
           }))}
+          students={workspace.students.map((student) => ({ id: student.id, name: student.name }))}
         />
       ) : (
         <p className="text-sm text-muted-foreground">Your role can see people, and only a school admin can add them.</p>

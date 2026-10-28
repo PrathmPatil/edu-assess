@@ -1,6 +1,5 @@
-// First-release schema for Pariksha.
-// Tenant-owned rows carry organizationId. Viva, practical, and billing tables
-// are intentionally absent until the exam lifecycle is stable.
+// Pariksha schema. Tenant-owned rows carry organizationId.
+// Billing stays out. Viva and practicals are school-level switches.
 
 generator client {
   provider = "prisma-client-js"
@@ -101,6 +100,14 @@ model Organization {
   attempts           ExamAttempt[]
   gradeEntries       GradeEntry[]
   auditLogs          AuditLog[]
+  syllabusDocuments  SyllabusDocument[]
+  aiRuns             AiRun[]
+  parentLinks        ParentLink[]
+  vivaTemplates      VivaTemplate[]
+  vivaSessions       VivaSession[]
+  practicalTasks     PracticalTask[]
+  practicalSubmissions PracticalSubmission[]
+  deletionRequests   DeletionRequest[]
 }
 
 model OrganizationSettings {
@@ -111,6 +118,7 @@ model OrganizationSettings {
   practicalsEnabled     Boolean      @default(false)
   parentPortalEnabled   Boolean      @default(false)
   answerKeyAfterPublish Boolean      @default(true)
+  scriptRetentionDays   Int          @default(365)
 }
 
 model User {
@@ -130,6 +138,12 @@ model User {
   attempts           ExamAttempt[]
   gradesReviewed     GradeEntry[]         @relation("GradeReviewer")
   auditLogs          AuditLog[]           @relation("AuditActor")
+  parentLinks        ParentLink[]         @relation("ParentUser")
+  childLinks         ParentLink[]         @relation("ChildUser")
+  vivaSessions       VivaSession[]
+  practicalSubmissions PracticalSubmission[]
+  deletionSubjects   DeletionRequest[]    @relation("DeletionStudent")
+  deletionRequests   DeletionRequest[]    @relation("DeletionRequester")
 }
 
 model RoleAssignment {
@@ -183,6 +197,8 @@ model ClassSection {
   classSubjects  ClassSubject[]
   enrollments    Enrollment[]
   exams          Exam[]
+  vivaTemplates  VivaTemplate[]
+  practicalTasks PracticalTask[]
 
   @@unique([organizationId, academicYearId, gradeLabel, division])
 }
@@ -197,6 +213,9 @@ model Subject {
   topics         SyllabusTopic[]
   questions      Question[]
   exams          Exam[]
+  syllabusDocuments SyllabusDocument[]
+  vivaTemplates  VivaTemplate[]
+  practicalTasks PracticalTask[]
 
   @@unique([organizationId, code])
 }
@@ -337,6 +356,9 @@ model Exam {
   openedAt        DateTime?
   closedAt        DateTime?
   publishedAt     DateTime?
+  scheduledOpenAt DateTime?
+  scheduledCloseAt DateTime?
+  generationModel String       @default("pariksha-draft-1")
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
   sections        ExamSection[]
@@ -398,6 +420,8 @@ model ExamAttempt {
   submittedAt    DateTime?
   autosavedAt    DateTime?
   timedOut       Boolean       @default(false)
+  reopenCount    Int           @default(0)
+  reopenReason   String        @default("")
   createdAt      DateTime      @default(now())
   answers        AttemptAnswer[]
   grades         GradeEntry[]
@@ -443,6 +467,176 @@ model GradeEntry {
 
   @@unique([attemptId, examQuestionId])
   @@index([organizationId, status])
+}
+
+model SyllabusDocument {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subjectId      String       @db.Uuid
+  subject        Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  title          String
+  body           String
+  uploadedById   String       @db.Uuid
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, subjectId])
+}
+
+model AiRun {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  purpose        String
+  provider       String
+  model          String
+  targetType     String
+  targetId       String
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, purpose])
+}
+
+model ParentLink {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  parentId       String       @db.Uuid
+  parent         User         @relation("ParentUser", fields: [parentId], references: [id], onDelete: Cascade)
+  studentId      String       @db.Uuid
+  student        User         @relation("ChildUser", fields: [studentId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+
+  @@unique([parentId, studentId])
+  @@index([organizationId, parentId])
+}
+
+enum VivaStatus {
+  SCHEDULED
+  IN_PROGRESS
+  SUBMITTED
+  APPROVED
+}
+
+model VivaTemplate {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subjectId      String       @db.Uuid
+  subject        Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  classSectionId String       @db.Uuid
+  classSection   ClassSection @relation(fields: [classSectionId], references: [id], onDelete: Cascade)
+  title          String
+  createdById    String       @db.Uuid
+  createdAt      DateTime     @default(now())
+  prompts        VivaPrompt[]
+  sessions       VivaSession[]
+
+  @@index([organizationId])
+}
+
+model VivaPrompt {
+  id             String       @id @default(uuid()) @db.Uuid
+  templateId     String       @db.Uuid
+  template       VivaTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  sortOrder      Int
+  prompt         String
+  expectedPoints String       @default("")
+  maximumMarks   Int
+  turns          VivaTurn[]
+
+  @@unique([templateId, sortOrder])
+}
+
+model VivaSession {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  templateId     String       @db.Uuid
+  template       VivaTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  studentId      String       @db.Uuid
+  student        User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  status         VivaStatus   @default(SCHEDULED)
+  startedAt      DateTime?
+  submittedAt    DateTime?
+  uncertain      Boolean      @default(false)
+  score          Float?
+  maximumMarks   Int
+  reviewerNote   String       @default("")
+  createdAt      DateTime     @default(now())
+  turns          VivaTurn[]
+
+  @@unique([templateId, studentId])
+  @@index([organizationId, studentId])
+}
+
+model VivaTurn {
+  id           String      @id @default(uuid()) @db.Uuid
+  sessionId    String      @db.Uuid
+  session      VivaSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  promptId     String      @db.Uuid
+  prompt       VivaPrompt  @relation(fields: [promptId], references: [id], onDelete: Cascade)
+  responseText String      @default("")
+  uncertain    Boolean     @default(false)
+  updatedAt    DateTime    @updatedAt
+
+  @@unique([sessionId, promptId])
+}
+
+model PracticalTask {
+  id               String       @id @default(uuid()) @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  classSectionId   String       @db.Uuid
+  classSection     ClassSection @relation(fields: [classSectionId], references: [id], onDelete: Cascade)
+  subjectId        String       @db.Uuid
+  subject          Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  title            String
+  brief            String
+  starterCode      String       @default("")
+  expectedOutput   String
+  instructionLimit Int          @default(2000)
+  createdById      String       @db.Uuid
+  createdAt        DateTime     @default(now())
+  submissions      PracticalSubmission[]
+
+  @@index([organizationId])
+}
+
+model PracticalSubmission {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  taskId         String        @db.Uuid
+  task           PracticalTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  studentId      String        @db.Uuid
+  student        User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  source         String
+  stdout         String        @default("")
+  stderr         String        @default("")
+  passed         Boolean       @default(false)
+  steps          Int           @default(0)
+  status         String        @default("SUBMITTED")
+  reviewerNote   String        @default("")
+  createdAt      DateTime      @default(now())
+
+  @@unique([taskId, studentId])
+  @@index([organizationId])
+}
+
+model DeletionRequest {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  studentId      String       @db.Uuid
+  student        User         @relation("DeletionStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  requestedById  String       @db.Uuid
+  requestedBy    User         @relation("DeletionRequester", fields: [requestedById], references: [id])
+  reason         String
+  status         String       @default("COMPLETED")
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, studentId])
 }
 
 model AuditLog {

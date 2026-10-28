@@ -1,4 +1,13 @@
-export function linksFor(role: string) {
+export function linksFor(
+  role: string,
+  flags: { viva?: boolean; practicals?: boolean; parent?: boolean } = {},
+) {
+  const extras = [
+    ...(flags.viva ? [{ href: role === "STUDENT" ? "/learn/viva" : "/teach/viva", label: "Viva" }] : []),
+    ...(flags.practicals
+      ? [{ href: role === "STUDENT" ? "/learn/practicals" : "/teach/practicals", label: "Practicals" }]
+      : []),
+  ]
   switch (role) {
     case "SUPERADMIN":
       return [
@@ -41,15 +50,21 @@ export function linksFor(role: string) {
         { href: "/teach/questions", label: "Question bank" },
         { href: "/teach/papers/new", label: "New paper" },
         { href: "/teach/grading", label: "Marking" },
+        ...extras,
       ]
     case "LAB_INSTRUCTOR":
       return [
         { href: "/teach", label: "Today" },
         { href: "/teach/questions", label: "Question bank" },
         { href: "/teach/grading", label: "Marking" },
+        ...(flags.practicals ? [{ href: "/teach/practicals", label: "Practicals" }] : []),
       ]
     case "STUDENT":
-      return [{ href: "/learn", label: "Assessments" }]
+      return [{ href: "/learn", label: "Assessments" }, ...extras]
+    case "PARENT":
+      return flags.parent ? [{ href: "/family", label: "Results" }] : []
+    case "INVIGILATOR":
+      return [{ href: "/invigilate", label: "Sitting" }]
     default:
       return []
   }

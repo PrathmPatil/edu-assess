@@ -1,5 +1,6 @@
 import type { Prisma, QuestionType } from "@prisma/client"
 import { z } from "zod"
+import { draftIdentity } from "@/server/ai/provider"
 import type { Actor, Tx } from "@/server/actor"
 import { liveOrganization, requireOrg } from "@/server/actor"
 import { writeAudit } from "@/server/audit"
@@ -15,7 +16,9 @@ import {
   type SectionKey,
 } from "@/server/papers"
 import { assertPermission, roleHas } from "@/server/permissions"
+import { parseKolkata } from "@/lib/time"
 import { gradeSubmittedAttempt } from "@/server/services/grading"
+import { purgeExpiredScripts } from "@/server/services/retention"
 
 const generateSchema = z.object({
   classSectionId: z.uuid(),
@@ -184,6 +187,7 @@ export async function generatePaper(actor: Actor, input: GenerateInput) {
     slots,
     data.difficulty,
   )
+  const identity = draftIdentity()
   const examId = await getDb().$transaction(async (tx) => {
     const exam = await tx.exam.create({
       data: {
@@ -197,15 +201,27 @@ export async function generatePaper(actor: Actor, input: GenerateInput) {
         totalMarks: data.totalMarks,
         language: data.language,
         difficulty: data.difficulty,
+        generationModel: identity.model,
         instructions:
           "The server keeps the clock. Objective items are marked from the answer key. Longer answers stay as suggestions until a teacher confirms them.",
         generationMeta: {
-          engine: "pariksha-draft-1",
+          engine: identity.model,
+          provider: identity.provider,
           topicIds: data.topicIds,
           difficulty: data.difficulty,
           language: data.language,
         },
         createdById: actor.userId,
+      },
+    })
+    await tx.aiRun.create({
+      data: {
+        organizationId: organization.id,
+        purpose: "paper.draft",
+        provider: identity.provider,
+        model: identity.model,
+        targetType: "exam",
+        targetId: exam.id,
       },
     })
     await tx.examTopic.createMany({
@@ -590,27 +606,43 @@ export async function openExam(actor: Actor, examId: string) {
       "Activate the school before opening an exam.",
     )
   }
-  const exam = await loadAuthoring(actor, examId)
+  await openLiveExam(organization.id, examId, actor.userId, "exam.open")
+}
+
+export async function openLiveExam(
+  organizationId: string,
+  examId: string,
+  actorId: string,
+  action: string,
+  options?: { quiet?: boolean },
+) {
+  const exam = await getDb().exam.findFirst({
+    where: { id: examId, organizationId },
+  })
+  if (!exam) {
+    if (options?.quiet) return false
+    throw new AppError("NOT_FOUND", "Exam not found.")
+  }
   if (exam.status !== "APPROVED") {
+    if (options?.quiet) return false
     throw new AppError("VALIDATION", "Approve the paper before opening it.")
   }
   const enrollments = await getDb().enrollment.findMany({
-    where: {
-      organizationId: organization.id,
-      classSectionId: exam.classSectionId,
-    },
+    where: { organizationId, classSectionId: exam.classSectionId },
   })
   if (enrollments.length === 0) {
+    if (options?.quiet) return false
     throw new AppError("VALIDATION", "Enrol at least one student before opening.")
   }
   await getDb().$transaction(async (tx) => {
-    await tx.exam.update({
-      where: { id: exam.id },
+    const updated = await tx.exam.updateMany({
+      where: { id: exam.id, status: "APPROVED" },
       data: { status: "LIVE", openedAt: new Date() },
     })
+    if (updated.count === 0) return
     await tx.examAttempt.createMany({
       data: enrollments.map((enrollment) => ({
-        organizationId: organization.id,
+        organizationId,
         examId: exam.id,
         studentId: enrollment.studentId,
         status: "NOT_STARTED" as const,
@@ -618,24 +650,47 @@ export async function openExam(actor: Actor, examId: string) {
       skipDuplicates: true,
     })
     await writeAudit(tx, {
-      organizationId: organization.id,
-      actorId: actor.userId,
-      action: "exam.open",
+      organizationId,
+      actorId,
+      action,
       targetType: "exam",
       targetId: exam.id,
       metadata: { assigned: enrollments.length },
     })
   })
+  return true
 }
 
 export async function closeExam(actor: Actor, examId: string) {
   assertPermission(actor.role, "exam.close")
   const organization = await liveOrganization(actor)
-  const exam = await loadAuthoring(actor, examId)
+  await closeLiveExam(organization.id, examId, actor.userId, "exam.close")
+}
+
+export async function closeLiveExam(
+  organizationId: string,
+  examId: string,
+  actorId: string,
+  action: string,
+  options?: { quiet?: boolean },
+) {
+  const exam = await getDb().exam.findFirst({
+    where: { id: examId, organizationId },
+  })
+  if (!exam) {
+    if (options?.quiet) return false
+    throw new AppError("NOT_FOUND", "Exam not found.")
+  }
   if (exam.status !== "LIVE") {
+    if (options?.quiet) return false
     throw new AppError("VALIDATION", "Only a live exam can be closed.")
   }
   await getDb().$transaction(async (tx) => {
+    const updated = await tx.exam.updateMany({
+      where: { id: exam.id, status: "LIVE" },
+      data: { status: "CLOSED", closedAt: new Date() },
+    })
+    if (updated.count === 0) return
     const openAttempts = await tx.examAttempt.findMany({
       where: { examId: exam.id, status: "IN_PROGRESS" },
     })
@@ -650,18 +705,215 @@ export async function closeExam(actor: Actor, examId: string) {
       })
       await gradeSubmittedAttempt(tx, attempt.id)
     }
-    await tx.exam.update({
-      where: { id: exam.id },
-      data: { status: "CLOSED", closedAt: new Date() },
-    })
     await writeAudit(tx, {
-      organizationId: organization.id,
-      actorId: actor.userId,
-      action: "exam.close",
+      organizationId,
+      actorId,
+      action,
       targetType: "exam",
       targetId: exam.id,
     })
   })
+  return true
+}
+
+export async function scheduleExam(
+  actor: Actor,
+  examId: string,
+  openAt: string,
+  closeAt: string,
+) {
+  assertPermission(actor.role, "exam.open")
+  const organization = await liveOrganization(actor)
+  let opens: Date
+  let closes: Date
+  try {
+    opens = parseKolkata(openAt)
+    closes = parseKolkata(closeAt)
+  } catch (error) {
+    throw new AppError(
+      "VALIDATION",
+      error instanceof Error ? error.message : "Use a date and time.",
+    )
+  }
+  if (closes <= opens) {
+    throw new AppError("VALIDATION", "The close time has to be after the open time.")
+  }
+  const exam = await loadAuthoring(actor, examId)
+  if (exam.status !== "APPROVED") {
+    throw new AppError("VALIDATION", "Approve the paper before scheduling it.")
+  }
+  await getDb().$transaction(async (tx) => {
+    await tx.exam.update({
+      where: { id: exam.id },
+      data: { scheduledOpenAt: opens, scheduledCloseAt: closes },
+    })
+    await writeAudit(tx, {
+      organizationId: organization.id,
+      actorId: actor.userId,
+      action: "exam.schedule",
+      targetType: "exam",
+      targetId: exam.id,
+      metadata: { openAt: opens.toISOString(), closeAt: closes.toISOString() },
+    })
+  })
+  if (opens <= new Date()) {
+    if (organization.status !== "ACTIVE") {
+      throw new AppError("VALIDATION", "Activate the school before opening an exam.")
+    }
+    await openLiveExam(organization.id, exam.id, actor.userId, "exam.open.scheduled")
+  }
+}
+
+export async function sweepDueExams(now = new Date()) {
+  const opening = await getDb().exam.findMany({
+    where: { status: "APPROVED", scheduledOpenAt: { lte: now } },
+    include: { organization: true },
+  })
+  for (const exam of opening) {
+    if (exam.organization.status !== "ACTIVE") continue
+    await openLiveExam(
+      exam.organizationId,
+      exam.id,
+      exam.createdById,
+      "exam.open.scheduled",
+      { quiet: true },
+    )
+  }
+  const closing = await getDb().exam.findMany({
+    where: { status: "LIVE", scheduledCloseAt: { lte: now } },
+  })
+  for (const exam of closing) {
+    await closeLiveExam(
+      exam.organizationId,
+      exam.id,
+      exam.createdById,
+      "exam.close.scheduled",
+      { quiet: true },
+    )
+  }
+  await purgeExpiredScripts(now)
+}
+
+export async function listRoster(actor: Actor, examId: string) {
+  assertPermission(actor.role, "attempt.monitor")
+  const organizationId = requireOrg(actor)
+  const exam = await getDb().exam.findFirst({
+    where: { id: examId, organizationId },
+    include: {
+      attempts: { include: { student: true }, orderBy: { student: { name: "asc" } } },
+      classSection: { include: { enrollments: { include: { student: true } } } },
+    },
+  })
+  if (!exam) throw new AppError("NOT_FOUND", "Exam not found.")
+  return exam.attempts.map((attempt) => ({
+    attemptId: attempt.id,
+    studentName: attempt.student.name,
+    status: attempt.status,
+    startedAt: attempt.startedAt,
+    submittedAt: attempt.submittedAt,
+    reopenCount: attempt.reopenCount,
+  }))
+}
+
+export async function reopenAttempt(actor: Actor, attemptId: string, reason: string) {
+  assertPermission(actor.role, "attempt.reopen")
+  const organization = await liveOrganization(actor)
+  if (reason.trim().length < 8) {
+    throw new AppError("VALIDATION", "Write why this script is being reopened.")
+  }
+  const attempt = await getDb().examAttempt.findFirst({
+    where: { id: attemptId, organizationId: organization.id },
+    include: { exam: true },
+  })
+  if (!attempt) throw new AppError("NOT_FOUND", "Script not found.")
+  if (attempt.exam.status === "PUBLISHED" || attempt.exam.status === "CANCELLED") {
+    throw new AppError("VALIDATION", "A published or cancelled paper cannot be reopened.")
+  }
+  if (attempt.status !== "SUBMITTED" && attempt.status !== "GRADED") {
+    throw new AppError("VALIDATION", "Only a submitted script can be reopened.")
+  }
+  const expiresAt = new Date(Date.now() + attempt.exam.durationMinutes * 60 * 1000)
+  await getDb().$transaction(async (tx) => {
+    await tx.gradeEntry.deleteMany({ where: { attemptId: attempt.id } })
+    await tx.examAttempt.update({
+      where: { id: attempt.id },
+      data: {
+        status: "IN_PROGRESS",
+        submittedAt: null,
+        timedOut: false,
+        expiresAt,
+        reopenCount: { increment: 1 },
+        reopenReason: reason.trim(),
+      },
+    })
+    await tx.exam.update({
+      where: { id: attempt.examId },
+      data: {
+        status: "LIVE",
+        closedAt: null,
+        scheduledCloseAt: expiresAt,
+      },
+    })
+    await writeAudit(tx, {
+      organizationId: organization.id,
+      actorId: actor.userId,
+      action: "attempt.reopen",
+      targetType: "exam_attempt",
+      targetId: attempt.id,
+      reason: reason.trim(),
+      metadata: { examId: attempt.examId, expiresAt: expiresAt.toISOString() },
+    })
+  })
+}
+
+export async function classResultSheet(actor: Actor, examId: string) {
+  const allowed =
+    roleHas(actor.role, "report.class.view") || roleHas(actor.role, "report.school.view")
+  if (!allowed) throw new AppError("FORBIDDEN", "You cannot view this result sheet.")
+  const organizationId = requireOrg(actor)
+  const exam = await getDb().exam.findFirst({
+    where: { id: examId, organizationId },
+    include: {
+      subject: true,
+      classSection: true,
+      attempts: {
+        include: { student: true, grades: true },
+        orderBy: { student: { name: "asc" } },
+      },
+    },
+  })
+  if (!exam) throw new AppError("NOT_FOUND", "Exam not found.")
+  if (exam.status !== "PUBLISHED") {
+    throw new AppError("FORBIDDEN", "Results are not published yet.")
+  }
+  if (actor.role === "TEACHER" || actor.role === "LAB_INSTRUCTOR") {
+    await assertAssignedTeacher(actor, exam)
+  }
+  const enrollments = await getDb().enrollment.findMany({
+    where: { organizationId, classSectionId: exam.classSectionId },
+  })
+  const rollByStudent = new Map(enrollments.map((row) => [row.studentId, row.rollNumber]))
+  const rows = exam.attempts
+    .map((attempt) => {
+      const total = attempt.grades.reduce((sum, grade) => sum + (grade.finalMarks ?? 0), 0)
+      const maximum = attempt.grades.reduce((sum, grade) => sum + grade.maximumMarks, 0)
+      return {
+        rollNumber: rollByStudent.get(attempt.studentId) ?? "",
+        studentName: attempt.student.name,
+        status: attempt.status,
+        total: attempt.status === "NOT_STARTED" ? null : total,
+        maximum: attempt.status === "NOT_STARTED" ? exam.totalMarks : maximum || exam.totalMarks,
+      }
+    })
+    .sort((a, b) => a.rollNumber.localeCompare(b.rollNumber, undefined, { numeric: true }))
+  return {
+    title: exam.title,
+    subjectName: exam.subject.name,
+    classLabel: `Class ${exam.classSection.gradeLabel} ${exam.classSection.division}`,
+    totalMarks: exam.totalMarks,
+    publishedAt: exam.publishedAt,
+    rows,
+  }
 }
 
 export async function cancelExam(actor: Actor, examId: string, reason: string) {
@@ -790,6 +1042,9 @@ export async function listExams(actor: Actor) {
     submitted: exam.attempts.filter((attempt) =>
       ["SUBMITTED", "GRADED"].includes(attempt.status),
     ).length,
+    scheduledOpenAt: exam.scheduledOpenAt,
+    scheduledCloseAt: exam.scheduledCloseAt,
+    generationModel: exam.generationModel,
   }))
 }
 

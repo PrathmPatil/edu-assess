@@ -1,5 +1,6 @@
 "use server"
 
+import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { requireActor, login, logout, switchRole } from "@/server/auth"
 import { field, fields, runAction, type ActionState } from "@/server/action"
@@ -28,6 +29,12 @@ import {
   updateSchoolSettings,
 } from "@/server/services/academic"
 import { createBankQuestion } from "@/server/services/questions"
+import { saveAnswer, startAttempt, submitAttempt } from "@/server/services/attempts"
+import { reviewGrade } from "@/server/services/grading"
+import { redactStudentScripts } from "@/server/services/privacy"
+import { createPractical, reviewPractical, submitPractical } from "@/server/services/practicals"
+import { importSyllabus } from "@/server/services/syllabus"
+import { approveViva, createViva, saveVivaAnswer, submitViva } from "@/server/services/viva"
 import {
   approveExam,
   cancelExam,
@@ -36,13 +43,13 @@ import {
   openExam,
   publishResults,
   regenerateExamQuestion,
+  reopenAttempt,
   returnToTeacher,
+  scheduleExam,
   submitForReview,
   updateExamQuestion,
   withdrawToDraft,
 } from "@/server/services/exams"
-import { saveAnswer, startAttempt, submitAttempt } from "@/server/services/attempts"
-import { reviewGrade } from "@/server/services/grading"
 
 export async function loginAction(_state: ActionState, formData: FormData): Promise<ActionState> {
   return runAction(async () => {
@@ -181,6 +188,7 @@ export async function createPersonAction(_state: ActionState, formData: FormData
       password: field(formData, "password"),
       classSectionId: field(formData, "classSectionId") || undefined,
       rollNumber: field(formData, "rollNumber") || undefined,
+      studentId: field(formData, "studentId") || undefined,
     })
     redirect("/school/people")
   })
@@ -200,6 +208,10 @@ export async function updateSettingsAction(_state: ActionState, formData: FormDa
       city: field(formData, "city"),
       board: field(formData, "board"),
       answerKeyAfterPublish: formData.get("answerKeyAfterPublish") === "on",
+      vivaEnabled: formData.get("vivaEnabled") === "on",
+      practicalsEnabled: formData.get("practicalsEnabled") === "on",
+      parentPortalEnabled: formData.get("parentPortalEnabled") === "on",
+      scriptRetentionDays: Number(field(formData, "scriptRetentionDays")),
     })
   }, "Settings saved.")
 }
@@ -377,4 +389,108 @@ export async function reviewGradeAction(_state: ActionState, formData: FormData)
       field(formData, "reason"),
     )
   }, "Official mark saved.")
+}
+
+export async function scheduleExamAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await scheduleExam(actor, field(formData, "examId"), field(formData, "openAt"), field(formData, "closeAt"))
+  }, "Sitting window saved.")
+}
+
+export async function reopenAttemptAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await reopenAttempt(actor, field(formData, "attemptId"), field(formData, "reason"))
+  }, "Script reopened. The student can continue.")
+}
+
+export async function importSyllabusAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await importSyllabus(actor, {
+      subjectId: field(formData, "subjectId"),
+      title: field(formData, "title"),
+      body: field(formData, "body"),
+    })
+  }, "Syllabus chapters added.")
+}
+
+export async function redactScriptsAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await redactStudentScripts(actor, field(formData, "studentId"), field(formData, "reason"))
+  }, "Answer text removed. Official marks stay on the record.")
+}
+
+export async function createVivaAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const actor = await requireActor()
+    await createViva(actor, {
+      classSectionId: field(formData, "classSectionId"),
+      subjectId: field(formData, "subjectId"),
+      title: field(formData, "title"),
+      prompts: field(formData, "prompts"),
+    })
+    redirect("/teach/viva")
+  })
+}
+
+export async function saveVivaAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    const sessionId = field(formData, "sessionId")
+    await saveVivaAnswer(actor, sessionId, field(formData, "promptId"), field(formData, "responseText"))
+    revalidatePath(`/learn/viva/${sessionId}`)
+  }, "Answer saved. You can leave and come back.")
+}
+
+export async function submitVivaAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    const sessionId = field(formData, "sessionId")
+    await submitViva(actor, sessionId)
+    revalidatePath(`/learn/viva/${sessionId}`)
+    revalidatePath(`/teach/viva/${sessionId}`)
+  }, "Viva submitted for review.")
+}
+
+export async function approveVivaAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await approveViva(actor, field(formData, "sessionId"), Number(field(formData, "score")), field(formData, "note"))
+  }, "Viva score approved.")
+}
+
+export async function createPracticalAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const actor = await requireActor()
+    const created = await createPractical(actor, {
+      classSectionId: field(formData, "classSectionId"),
+      subjectId: field(formData, "subjectId"),
+      title: field(formData, "title"),
+      brief: field(formData, "brief"),
+      starterCode: field(formData, "starterCode"),
+      expectedOutput: field(formData, "expectedOutput"),
+    })
+    redirect(`/teach/practicals/${created.taskId}`)
+  })
+}
+
+export async function submitPracticalAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    const taskId = field(formData, "taskId")
+    const source = String(formData.get("source") ?? "")
+    await submitPractical(actor, taskId, source)
+    revalidatePath(`/learn/practicals/${taskId}`)
+    revalidatePath(`/teach/practicals/${taskId}`)
+  }, "Program checked.")
+}
+
+export async function reviewPracticalAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return done(async () => {
+    const actor = await requireActor()
+    await reviewPractical(actor, field(formData, "submissionId"), field(formData, "note"))
+  }, "Review saved.")
 }

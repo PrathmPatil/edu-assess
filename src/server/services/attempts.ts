@@ -2,7 +2,9 @@ import type { Actor } from "@/server/actor"
 import { requireOrg } from "@/server/actor"
 import { getDb } from "@/server/db"
 import { AppError } from "@/server/errors"
+import { logEvent } from "@/server/log"
 import { assertPermission } from "@/server/permissions"
+import { parentCanRead } from "@/server/services/family"
 import { gradeSubmittedAttempt } from "@/server/services/grading"
 
 const playerItemInclude = {
@@ -187,6 +189,12 @@ export async function submitAttempt(
       return { attemptId: current.id, alreadySubmitted: true }
     }
     await gradeSubmittedAttempt(tx, current.id)
+    logEvent("attempt.submit", {
+      attemptId: current.id,
+      examId: current.examId,
+      timedOut,
+      alreadySubmitted: false,
+    })
     return { attemptId: current.id, alreadySubmitted: false }
   })
 }
@@ -287,14 +295,20 @@ export async function getPlayer(actor: Actor, examId: string) {
   }
 }
 
-export async function getResult(actor: Actor, examId: string) {
+export async function getResult(actor: Actor, examId: string, studentId?: string) {
   assertPermission(actor.role, "report.student.view")
-  if (actor.role !== "STUDENT") {
+  const organizationId = requireOrg(actor)
+  let owner = actor.userId
+  if (actor.role === "PARENT") {
+    if (!studentId || !(await parentCanRead(actor, studentId))) {
+      throw new AppError("NOT_FOUND", "Result not found.")
+    }
+    owner = studentId
+  } else if (actor.role !== "STUDENT") {
     throw new AppError("FORBIDDEN", "Open your own released results.")
   }
-  const organizationId = requireOrg(actor)
   const attempt = await getDb().examAttempt.findFirst({
-    where: { examId, organizationId, studentId: actor.userId },
+    where: { examId, organizationId, studentId: owner },
     include: {
       grades: true,
       answers: true,
@@ -315,7 +329,8 @@ export async function getResult(actor: Actor, examId: string) {
   if (attempt.exam.status !== "PUBLISHED") {
     throw new AppError("FORBIDDEN", "Results are not published yet.")
   }
-  const showKey = attempt.exam.organization.settings?.answerKeyAfterPublish ?? true
+  const showKey =
+    actor.role === "STUDENT" && (attempt.exam.organization.settings?.answerKeyAfterPublish ?? true)
   const total = attempt.grades.reduce(
     (sum, grade) => sum + (grade.finalMarks ?? 0),
     0,

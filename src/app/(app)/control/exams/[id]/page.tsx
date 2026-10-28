@@ -1,18 +1,24 @@
 import { Suspense } from "react"
+import Link from "next/link"
 import {
   approveAction,
   cancelExamAction,
   closeExamAction,
   openExamAction,
   publishAction,
+  reopenAttemptAction,
   returnPaperAction,
+  scheduleExamAction,
 } from "@/app/actions"
 import { ActionForm, Field, SubmitButton } from "@/components/forms"
 import { PaperSheet } from "@/components/paper-sheet"
 import { Textarea } from "@/components/ui/textarea"
+import { Input } from "@/components/ui/input"
+import { formatWhen } from "@/lib/format"
 import { orNotFound } from "@/lib/load"
+import { ATTEMPT_STATUS_LABEL } from "@/lib/labels"
 import { requireActor } from "@/server/auth"
-import { getExamAuthoring, listExams } from "@/server/services/exams"
+import { getExamAuthoring, listExams, listRoster } from "@/server/services/exams"
 
 export const metadata = { title: "Exam" }
 
@@ -27,17 +33,23 @@ export default function ControlExamPage({ params }: { params: Promise<{ id: stri
 async function ControlExam({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const actor = await requireActor(["EXAM_CONTROLLER"])
-  const [exam, exams] = await Promise.all([
+  const [exam, exams, roster] = await Promise.all([
     orNotFound(() => getExamAuthoring(actor, id)),
     listExams(actor),
+    orNotFound(() => listRoster(actor, id)),
   ])
   const summary = exams.find((item) => item.id === exam.id)
   return (
     <div className="space-y-6">
       <div className="print:hidden">
-        <ExamActions status={exam.status} examId={exam.id} summary={summary} />
+        <ExamActions status={exam.status} examId={exam.id} summary={summary} roster={roster} />
       </div>
-      <PaperSheet exam={exam} author={false} />
+      <PaperSheet
+        exam={exam}
+        author={false}
+        sheetHref={`/control/exams/${exam.id}/print`}
+        resultsHref={exam.status === "PUBLISHED" ? `/control/exams/${exam.id}/results` : undefined}
+      />
     </div>
   )
 }
@@ -46,10 +58,12 @@ function ExamActions({
   status,
   examId,
   summary,
+  roster,
 }: {
   status: string
   examId: string
-  summary?: { assigned: number; submitted: number }
+  summary?: { assigned: number; submitted: number; scheduledOpenAt?: Date | null; scheduledCloseAt?: Date | null }
+  roster: { attemptId: string; studentName: string; status: string; reopenCount: number }[]
 }) {
   return (
     <div className="space-y-4 rounded-xl border border-border bg-card p-4">
@@ -58,6 +72,8 @@ function ExamActions({
         {summary ? (
           <p className="text-sm text-muted-foreground">
             {summary.submitted} of {summary.assigned} scripts submitted. Absentees can remain not started.
+            {summary.scheduledOpenAt ? ` Opens ${formatWhen(summary.scheduledOpenAt)}.` : ""}
+            {summary.scheduledCloseAt ? ` Closes ${formatWhen(summary.scheduledCloseAt)}.` : ""}
           </p>
         ) : null}
       </div>
@@ -80,10 +96,24 @@ function ExamActions({
         </div>
       ) : null}
       {status === "APPROVED" ? (
-        <ActionForm action={openExamAction}>
-          <input type="hidden" name="examId" value={examId} />
-          <SubmitButton pendingLabel="Opening…">Open exam</SubmitButton>
-        </ActionForm>
+        <div className="grid gap-4 md:grid-cols-2">
+          <ActionForm action={openExamAction}>
+            <input type="hidden" name="examId" value={examId} />
+            <SubmitButton pendingLabel="Opening…">Open exam</SubmitButton>
+          </ActionForm>
+          <ActionForm action={scheduleExamAction} className="grid gap-3">
+            <input type="hidden" name="examId" value={examId} />
+            <Field label="Open (Asia/Kolkata)">
+              <Input name="openAt" type="datetime-local" required className="h-10" />
+            </Field>
+            <Field label="Close (Asia/Kolkata)" hint="Anyone still writing is submitted at this time.">
+              <Input name="closeAt" type="datetime-local" required className="h-10" />
+            </Field>
+            <SubmitButton variant="outline" pendingLabel="Saving…">
+              Schedule sitting
+            </SubmitButton>
+          </ActionForm>
+        </div>
       ) : null}
       {status === "LIVE" ? (
         <ActionForm action={closeExamAction} confirm="Close the exam? Anyone still writing will be submitted.">
@@ -112,10 +142,45 @@ function ExamActions({
         </ActionForm>
       ) : null}
       {status === "PUBLISHED" ? (
-        <p className="text-sm text-muted-foreground">Results are published. Marks on this paper stay as released.</p>
+        <p className="text-sm text-muted-foreground">
+          Results are published. Marks on this paper stay as released.{" "}
+          <Link href={`/control/exams/${examId}/results`} className="text-primary">
+            Open the class sheet
+          </Link>
+        </p>
       ) : null}
       {status === "CANCELLED" ? (
         <p className="text-sm text-muted-foreground">This exam was cancelled before it went live.</p>
+      ) : null}
+      {status === "LIVE" || status === "CLOSED" ? (
+        <div className="space-y-3">
+          <h3 className="font-medium">Scripts</h3>
+          {roster.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No one is assigned yet.</p>
+          ) : (
+            <ul className="space-y-3">
+              {roster.map((row) => (
+                <li key={row.attemptId} className="rounded-lg border border-border px-3 py-3 text-sm">
+                  <p>
+                    {row.studentName} · {ATTEMPT_STATUS_LABEL[row.status] ?? row.status}
+                    {row.reopenCount > 0 ? ` · reopened ${row.reopenCount}` : ""}
+                  </p>
+                  {row.status === "SUBMITTED" || row.status === "GRADED" ? (
+                    <ActionForm action={reopenAttemptAction} className="mt-2 grid gap-2">
+                      <input type="hidden" name="attemptId" value={row.attemptId} />
+                      <Field label="Reason for reopening" hint="At least 8 characters. Previous suggestions are cleared and the student gets a fresh clock.">
+                        <Textarea name="reason" required minLength={8} className="min-h-16" />
+                      </Field>
+                      <SubmitButton variant="outline" pendingLabel="Reopening…">
+                        Reopen this script
+                      </SubmitButton>
+                    </ActionForm>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       ) : null}
     </div>
   )

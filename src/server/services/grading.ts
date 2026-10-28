@@ -6,6 +6,7 @@ import { getDb } from "@/server/db"
 import { AppError } from "@/server/errors"
 import { roleHas } from "@/server/permissions"
 import type { RubricCriterion } from "@/server/papers"
+import { rubricIdentity, suggestWrittenMarks } from "@/server/ai/provider"
 import { assertMarkValue, scoreDescriptive, scoreMcq, scoreShort } from "@/server/score"
 
 function readRubric(value: Prisma.JsonValue | null): RubricCriterion[] | null {
@@ -52,7 +53,7 @@ export async function gradeSubmittedAttempt(tx: Tx, attemptId: string) {
   for (const item of attempt.exam.items) {
     const answer = attempt.answers.find((row) => row.examQuestionId === item.id)
     const version = item.questionVersion
-    const suggestion =
+    let suggestion =
       version.type === "MCQ"
         ? scoreMcq(
             answer?.selectedOptionId ?? null,
@@ -67,6 +68,25 @@ export async function gradeSubmittedAttempt(tx: Tx, attemptId: string) {
               item.marks,
               readRubric(version.rubric),
             )
+    if (version.type !== "MCQ") {
+      const remote = await suggestWrittenMarks({
+        stem: version.stem,
+        answerKey: version.answerKey,
+        response: answer?.responseText ?? "",
+        maximumMarks: item.marks,
+      })
+      if (remote) {
+        const identity = rubricIdentity()
+        suggestion = {
+          ...suggestion,
+          suggestedMarks: remote.suggestedMarks,
+          evidence: remote.evidence,
+          modelVersion: identity.model,
+          requiresTeacherReview: true,
+          method: "RUBRIC_SUGGESTION",
+        }
+      }
+    }
     await tx.gradeEntry.create({
       data: {
         organizationId: attempt.organizationId,
@@ -95,6 +115,17 @@ export async function gradeSubmittedAttempt(tx: Tx, attemptId: string) {
       data: { status: "GRADED" },
     })
   }
+  const identity = rubricIdentity()
+  await tx.aiRun.create({
+    data: {
+      organizationId: attempt.organizationId,
+      purpose: "grade.suggest",
+      provider: identity.provider,
+      model: identity.model,
+      targetType: "exam_attempt",
+      targetId: attemptId,
+    },
+  })
 }
 
 async function teacherCanMark(actor: Actor, classSectionId: string, subjectId: string) {
@@ -199,6 +230,14 @@ export async function getGradeReview(actor: Actor, attemptId: string) {
     attempt.exam.classSectionId,
     attempt.exam.subjectId,
   )
+  await writeAudit(getDb(), {
+    organizationId,
+    actorId: actor.userId,
+    action: "script.view",
+    targetType: "exam_attempt",
+    targetId: attempt.id,
+    metadata: { examId: attempt.examId },
+  })
   return attempt
 }
 

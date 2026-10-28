@@ -21,6 +21,9 @@ import {
   submitForReview,
 } from "../src/server/services/exams"
 import { saveAnswer, startAttempt, submitAttempt } from "../src/server/services/attempts"
+import { createPractical } from "../src/server/services/practicals"
+import { createViva } from "../src/server/services/viva"
+import { emptyDatabase } from "./wipe"
 import {
   mathsBank,
   physicsBank,
@@ -28,33 +31,6 @@ import {
   type BankMcq,
   type BankWritten,
 } from "./banks"
-
-async function emptyDatabase() {
-  const db = getDb()
-  await db.auditLog.deleteMany()
-  await db.gradeEntry.deleteMany()
-  await db.attemptAnswer.deleteMany()
-  await db.examAttempt.deleteMany()
-  await db.examQuestion.deleteMany()
-  await db.examSection.deleteMany()
-  await db.examTopic.deleteMany()
-  await db.exam.deleteMany()
-  await db.questionOption.deleteMany()
-  await db.questionVersion.deleteMany()
-  await db.question.deleteMany()
-  await db.syllabusTopic.deleteMany()
-  await db.teacherAssignment.deleteMany()
-  await db.classSubject.deleteMany()
-  await db.enrollment.deleteMany()
-  await db.classSection.deleteMany()
-  await db.subject.deleteMany()
-  await db.academicYear.deleteMany()
-  await db.session.deleteMany()
-  await db.roleAssignment.deleteMany()
-  await db.organizationSettings.deleteMany()
-  await db.user.deleteMany()
-  await db.organization.deleteMany()
-}
 
 function account(email: string) {
   const found = DEMO_ACCOUNTS.find((row) => row.email === email)
@@ -227,6 +203,44 @@ async function main() {
   const meera = await actorFor(meeraAccount.email)
   const kavita = await actorFor(kavitaAccount.email)
   const aarav = await actorFor(aaravAccount.email)
+
+  const neelamAccount = account("neelam.shah@pariksha.test")
+  const sanaAccount = account("sana.qureshi@pariksha.test")
+  await createPerson(rohan, {
+    name: neelamAccount.name,
+    email: neelamAccount.email,
+    role: "PARENT",
+    password: DEMO_PASSWORD,
+    studentId: aarav.userId,
+  })
+  await createPerson(rohan, {
+    name: sanaAccount.name,
+    email: sanaAccount.email,
+    role: "INVIGILATOR",
+    password: DEMO_PASSWORD,
+  })
+  await getDb().organizationSettings.update({
+    where: { organizationId: riverside.organizationId },
+    data: {
+      vivaEnabled: true,
+      practicalsEnabled: true,
+      parentPortalEnabled: true,
+    },
+  })
+  await createViva(meera, {
+    classSectionId: class10.id,
+    subjectId: physics.id,
+    title: "Motion oral check",
+    prompts: "State how velocity changes when acceleration is constant. | 2 | velocity acceleration",
+  })
+  await createPractical(meera, {
+    classSectionId: class10.id,
+    subjectId: physics.id,
+    title: "Distance at constant speed",
+    brief: "A body moves at 2 metres per second for 3 seconds. Print the distance.",
+    starterCode: "distance = 2 * 3\nprint(distance)",
+    expectedOutput: "6",
+  })
 
   for (const item of physicsBank.mcq) {
     await addMcq(meera, physics.id, motion.id, item)

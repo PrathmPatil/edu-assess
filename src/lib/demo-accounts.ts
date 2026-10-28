@@ -39,6 +39,18 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     school: "Riverside Public School",
   },
   {
+    name: "Neelam Shah",
+    email: "neelam.shah@pariksha.test",
+    role: "Parent",
+    school: "Riverside Public School",
+  },
+  {
+    name: "Sana Qureshi",
+    email: "sana.qureshi@pariksha.test",
+    role: "Invigilator",
+    school: "Riverside Public School",
+  },
+  {
     name: "Fatima Rahman",
     email: "fatima.rahman@pariksha.test",
     role: "School admin",

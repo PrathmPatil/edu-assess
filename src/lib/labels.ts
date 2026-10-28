@@ -55,6 +55,10 @@ export function homeForRole(role: string) {
       return "/teach"
     case "STUDENT":
       return "/learn"
+    case "PARENT":
+      return "/family"
+    case "INVIGILATOR":
+      return "/invigilate"
     default:
       return "/soon"
   }

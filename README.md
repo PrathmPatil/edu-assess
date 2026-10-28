@@ -8,17 +8,19 @@ This slice is the examination path for many schools on one platform. It is not a
 
 ## What you can do
 
-- **Superadmin** creates a school, then activates, suspends, or archives it. The platform list shows counts, not student scripts.
-- **School admin** adds the academic year, classes, subjects, teachers, and students, and can deactivate an account. Setup is allowed while a school is pending. An exam can open only after the school is active.
-- **Teacher** keeps a question bank, generates a draft, edits or replaces questions, and sends it for review. The marking queue shows suggestions separately from the official mark.
-- **Examination controller** returns, approves, opens, closes, or cancels a paper, and publishes results only when every submitted script has a confirmed mark.
-- **Student** starts an exam, and answers save on the server. After submit, the script is locked. Official results, and the answer key if the school allows it, appear only after publish.
+- **Superadmin** creates a school, then activates, suspends, or archives it. The platform list shows counts, not student scripts or answer keys.
+- **School admin** adds the academic year, classes, subjects, teachers, students, parents, and invigilators. A pasted syllabus becomes chapters. Settings turn viva, practicals, and the parent portal on or off, and set how long answer text is kept.
+- **Teacher** keeps a question bank, generates a draft, edits or replaces questions, and sends it for review. The marking queue shows suggestions separately from the official mark. With viva or practicals on, the same teacher schedules an oral and a lab task.
+- **Examination controller** returns, approves, schedules, opens, closes, or cancels a paper, reopens one submitted script with a reason, and publishes results only when every submitted script has a confirmed mark. After publish, the class sheet is a table of marks.
+- **Invigilator** sees who has started and who has submitted. The desk does not include the paper or the answer key.
+- **Student** starts an exam, and answers save on the server. After submit, the script is locked unless a controller reopens that one attempt. Official results, and the answer key if the school allows it, appear only after publish. Viva answers survive leaving the page. Practicals accept assignments and `print`, then compare the output.
+- **Parent** sees published marks for a linked child, without the answer key.
 
-A suggestion is never the official mark. Objective items that match the answer key can be confirmed automatically because the comparison is exact.
+A suggestion is never the official mark. Objective items that match the answer key can be confirmed automatically because the comparison is exact. Written suggestions record the model name (`pariksha-rubric-1`, or the model in `AI_MODEL` when `AI_API_KEY` and `AI_BASE_URL` are set).
 
 ## Not in this release
 
-Viva, practicals, a code runner, the parent portal, billing, invigilator and auditor desks, Hindi paper generation, and emailed invitations. An admin sets a password and shares it directly. Those desks that exist only as roles land on a short “not in the pilot” page.
+Billing, Hindi paper generation, emailed invitations, and a general-purpose code runner. An admin sets a password and shares it directly. Practical programs are limited to names, arithmetic, and `print` so student code never runs as a process on the server. Support auditors still need a school-scoped grant.
 
 ## Run it
 
@@ -33,6 +35,8 @@ npm run dev
 
 `db:reset` recreates the schema and loads two schools, Riverside and Greenfield. The app listens on [http://127.0.0.1:43123](http://127.0.0.1:43123).
 
+For a new environment, apply the SQL in `prisma/migrations` with `npm run db:migrate`, then `npm run db:seed`. Take a PostgreSQL dump before a release (`pg_dump`) and rehearse a restore. Answer text older than the school’s retention window is cleared on the next request; official marks stay.
+
 Every seeded account uses the password `Pariksha#2026`. The sign-in page lists them while `DEMO_ACCOUNTS=true`. Set `DEMO_ACCOUNTS=false` to hide that list.
 
 | Person | Email | Role |
@@ -42,11 +46,13 @@ Every seeded account uses the password `Pariksha#2026`. The sign-in page lists t
 | Kavita Menon | kavita.menon@pariksha.test | Examination controller, Riverside |
 | Meera Iyer | meera.iyer@pariksha.test | Teacher, Riverside |
 | Aarav Shah | aarav.shah@pariksha.test | Student, Riverside |
+| Neelam Shah | neelam.shah@pariksha.test | Parent of Aarav, Riverside |
+| Sana Qureshi | sana.qureshi@pariksha.test | Invigilator, Riverside |
 | Fatima Rahman | fatima.rahman@pariksha.test | School admin, Greenfield |
 | Joseph Mathew | joseph.mathew@pariksha.test | Teacher, Greenfield |
 | Diya Nair | diya.nair@pariksha.test | Student, Greenfield |
 
-Riverside already has a live Motion unit test, a Motion checkpoint waiting for one written mark, and a Polynomials paper in review. Greenfield has a draft science paper. The two schools cannot see each other’s papers.
+Riverside has viva and practicals on, a parent portal, a live Motion unit test, a Motion checkpoint waiting for one written mark, and a Polynomials paper in review. Greenfield has a draft science paper and those extra desks off. The two schools cannot see each other’s papers.
 
 ## Tests
 

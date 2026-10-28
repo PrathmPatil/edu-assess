@@ -6,6 +6,7 @@ import { ActionForm, SubmitButton, Select } from "@/components/forms"
 import { logoutAction, switchRoleAction } from "@/app/actions"
 import { getActor } from "@/server/auth"
 import { getDb } from "@/server/db"
+import { sweepDueExams } from "@/server/services/exams"
 import { listActiveRoles } from "@/server/session"
 import { ROLE_LABEL, homeForRole } from "@/lib/labels"
 import { linksFor } from "@/lib/nav"
@@ -21,13 +22,21 @@ export function WorkspaceFallback() {
 export async function Workspace({ children }: { children: React.ReactNode }) {
   const actor = await getActor()
   if (!actor) redirect("/login")
-  const [organization, roles] = await Promise.all([
+  await sweepDueExams()
+  const [organization, roles, settings] = await Promise.all([
     actor.organizationId
       ? getDb().organization.findUnique({ where: { id: actor.organizationId } })
       : Promise.resolve(null),
     listActiveRoles(actor.userId),
+    actor.organizationId
+      ? getDb().organizationSettings.findUnique({ where: { organizationId: actor.organizationId } })
+      : Promise.resolve(null),
   ])
-  const items = linksFor(actor.role)
+  const items = linksFor(actor.role, {
+    viva: settings?.vivaEnabled ?? false,
+    practicals: settings?.practicalsEnabled ?? false,
+    parent: settings?.parentPortalEnabled ?? false,
+  })
   const current = roles.find(
     (role) => role.role === actor.role && role.organizationId === actor.organizationId,
   )
