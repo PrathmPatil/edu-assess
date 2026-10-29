@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { Suspense } from "react"
 import { Field, Select } from "@/components/forms"
 import { JsonForm } from "@/components/json-form"
@@ -36,6 +37,12 @@ async function Academics() {
         <h1 className="font-heading text-3xl">Academics</h1>
         <p className="mt-1 max-w-xl text-sm text-muted-foreground">
           Years, classes, subjects, and who teaches them. A teacher only sees the classes assigned here.
+        </p>
+        <p className="mt-2 text-sm">
+          <Link href="/school/programming" className="text-primary">
+            Programming Language
+          </Link>{" "}
+          holds the Class 9 and Class 10 practice paper.
         </p>
       </div>
 

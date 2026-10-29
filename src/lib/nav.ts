@@ -19,6 +19,7 @@ export function linksFor(
       return [
         { href: "/school", label: "Setup" },
         { href: "/school/academics", label: "Academics" },
+        { href: "/school/programming", label: "Programming" },
         { href: "/school/people", label: "People" },
         { href: "/school/exams", label: "Exams" },
         { href: "/school/settings", label: "Settings" },
@@ -29,6 +30,7 @@ export function linksFor(
       return [
         { href: "/school", label: "Overview" },
         { href: "/school/academics", label: "Academics" },
+        { href: "/school/programming", label: "Programming" },
         { href: "/school/people", label: "People" },
         { href: "/school/exams", label: "Exams" },
         { href: "/school/audit", label: "Audit" },
@@ -38,12 +40,14 @@ export function linksFor(
       return [
         { href: "/school", label: "Overview" },
         { href: "/school/academics", label: "Academics" },
+        { href: "/school/programming", label: "Programming" },
         { href: "/school/people", label: "People" },
         { href: "/school/exams", label: "Exams" },
       ]
     case "EXAM_CONTROLLER":
       return [
         { href: "/control", label: "Exam board" },
+        { href: "/control/programming", label: "Programming" },
         { href: "/control/grading", label: "Marking" },
         { href: "/control/audit", label: "Audit" },
         { href: "/control/activity", label: "Activity" },
@@ -51,6 +55,7 @@ export function linksFor(
     case "TEACHER":
       return [
         { href: "/teach", label: "Today" },
+        { href: "/teach/programming", label: "Programming" },
         { href: "/teach/questions", label: "Question bank" },
         { href: "/teach/papers/new", label: "New paper" },
         { href: "/teach/grading", label: "Marking" },
@@ -59,6 +64,7 @@ export function linksFor(
     case "LAB_INSTRUCTOR":
       return [
         { href: "/teach", label: "Today" },
+        { href: "/teach/programming", label: "Programming" },
         { href: "/teach/questions", label: "Question bank" },
         { href: "/teach/grading", label: "Marking" },
         ...(flags.practicals ? [{ href: "/teach/practicals", label: "Practicals" }] : []),

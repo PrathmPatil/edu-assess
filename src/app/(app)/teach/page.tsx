@@ -55,6 +55,12 @@ async function TeachHome() {
       </section>
       <section className="space-y-3">
         <h2 className="font-heading text-xl">Papers</h2>
+        <p className="text-sm">
+          <Link href="/teach/programming" className="text-primary">
+            Programming Language
+          </Link>{" "}
+          is the shared practice paper for Class 9 and Class 10.
+        </p>
         <ExamList exams={exams} hrefFor={(exam) => `/teach/papers/${exam.id}`} />
       </section>
     </div>

@@ -9,7 +9,7 @@ This slice is the examination path for many schools on one platform. It is not a
 ## What you can do
 
 - **Superadmin** creates a school, then activates, suspends, or archives it. The platform list shows counts, not student scripts or answer keys. Platform activity includes every school’s API calls and failed sign-ins for unknown emails. Passwords are not written to the log.
-- **School admin** adds the academic year, classes, subjects, teachers, students, parents, and invigilators. A pasted syllabus becomes chapters. Settings turn viva, practicals, and the parent portal on or off, and set how long answer text is kept. Activity lists each API status with the browser, system, device, and address captured at sign-in.
+- **School admin** adds the academic year, classes, subjects, teachers, students, parents, and invigilators. A pasted syllabus becomes chapters. Programming stores one practice paper, the same ten beginner programs, for Class 9 A and Class 10 A. Sample programs are Python and stay on the answer key; the server does not run them. Settings turn viva, practicals, and the parent portal on or off, and set how long answer text is kept. Activity lists each API status with the browser, system, device, and address captured at sign-in.
 - **Teacher** keeps a question bank, generates a draft, edits or replaces questions, and sends it for review. The marking queue shows suggestions separately from the official mark. With viva or practicals on, the same teacher schedules an oral and a lab task.
 - **Examination controller** returns, approves, schedules, opens, closes, or cancels a paper, reopens one submitted script with a reason, and publishes results only when every submitted script has a confirmed mark. After publish, the class sheet is a table of marks.
 - **Invigilator** sees who has started and who has submitted. The desk does not include the paper or the answer key.
@@ -52,7 +52,7 @@ Every seeded account uses the password `Pariksha#2026`. The sign-in page lists t
 | Joseph Mathew | joseph.mathew@pariksha.test | Teacher, Greenfield |
 | Diya Nair | diya.nair@pariksha.test | Student, Greenfield |
 
-Riverside has viva and practicals on, a parent portal, a live Motion unit test, a Motion checkpoint waiting for one written mark, and a Polynomials paper in review. Greenfield has a draft science paper and those extra desks off. The two schools cannot see each other’s papers.
+Riverside has viva and practicals on, a parent portal, a live Motion unit test, a Motion checkpoint waiting for one written mark, a Polynomials paper in review, and a Programming Language draft for Class 9 A and Class 10 A. Greenfield has a draft science paper and those extra desks off. The two schools cannot see each other’s papers.
 
 ## Tests
 

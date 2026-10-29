@@ -12,6 +12,7 @@ import {
   createSubject,
   createTopic,
 } from "../src/server/services/academic"
+import { setProgrammingPaper } from "../src/server/services/programming"
 import { createBankQuestion } from "../src/server/services/questions"
 import {
   approveExam,
@@ -338,6 +339,7 @@ async function main() {
     language: "en",
   })
   await submitForReview(meera, periodic.examId)
+  await setProgrammingPaper(rohan, { teacherId: meeraUser.id })
 
   const greenYear = await createAcademicYear(fatima, {
     name: "2026–27",
