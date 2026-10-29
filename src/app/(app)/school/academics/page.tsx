@@ -24,8 +24,10 @@ async function Academics() {
   const actor = await requireActor(["SCHOOL_ADMIN", "PRINCIPAL", "ACADEMIC_COORDINATOR"])
   const workspace = await getWorkspace(actor)
   const canEdit = workspace.canManageAcademics
+  const canInvite = workspace.canManagePeople
   const canEnroll = roleHas(actor.role, "enrollment.manage")
   const { years, classes, subjects, offerings, enrollments, topics, teachers, students } = workspace
+  const teacherRows = [...new Map(teachers.map((teacher) => [teacher.id, teacher])).values()]
   const documents = await listSyllabusDocuments(actor)
 
   return (
@@ -139,6 +141,42 @@ async function Academics() {
         ) : null}
       </section>
 
+      <section className="grid gap-4 lg:grid-cols-2">
+        <div className="space-y-3">
+          <h2 className="font-heading text-xl">Teachers</h2>
+          {teacherRows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No teacher yet. Add one here, then assign them to a class subject.
+            </p>
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {teacherRows.map((teacher) => (
+                <li key={teacher.id} className="rounded-lg border border-border bg-card px-3 py-2">
+                  {teacher.name}
+                  <span className="block text-muted-foreground">{teacher.email}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {canInvite ? (
+          <JsonForm kind="newTeacher" className="grid gap-3 rounded-xl border border-border bg-card p-4" submitLabel="Add teacher" pendingLabel="Adding…">
+            <h2 className="font-heading text-xl">Add a teacher</h2>
+            <Field name="name" label="Name">
+              <Input name="name" className="h-10" placeholder="Meera Iyer" autoComplete="name" />
+            </Field>
+            <Field name="email" label="Email">
+              <Input name="email" type="email" className="h-10" placeholder="meera@school.edu" autoComplete="off" />
+            </Field>
+            <Field name="password" label="Temporary password" hint="At least 8 characters, with a letter and a number. Share it directly.">
+              <Input name="password" type="password" className="h-10" autoComplete="new-password" />
+            </Field>
+          </JsonForm>
+        ) : (
+          <p className="text-sm text-muted-foreground">A school admin adds teacher accounts. You can assign a teacher who is already on the list.</p>
+        )}
+      </section>
+
       <section className="space-y-3">
         <h2 className="font-heading text-xl">Offered to a class</h2>
         {offerings.length === 0 ? (
@@ -194,9 +232,9 @@ async function Academics() {
                 </Select>
               </Field>
               <Field name="teacherId" label="Teacher">
-                <Select name="teacherId" defaultValue={teachers[0]?.id ?? ""}>
-                  {teachers.length === 0 ? <option value="">Add a teacher first</option> : null}
-                  {teachers.map((teacher) => (
+                <Select name="teacherId" defaultValue={teacherRows[0]?.id ?? ""}>
+                  {teacherRows.length === 0 ? <option value="">No teacher yet</option> : null}
+                  {teacherRows.map((teacher) => (
                     <option key={teacher.id} value={teacher.id}>
                       {teacher.name}
                     </option>

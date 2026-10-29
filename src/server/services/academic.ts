@@ -443,13 +443,25 @@ export async function createPerson(
   assertPermission(actor.role, "user.invite")
   const organizationId = (await liveOrganization(actor)).id
   const parsed = personSchema.safeParse(input)
-  if (!parsed.success) throw new AppError("VALIDATION", zodMessage(parsed.error))
+  if (!parsed.success) {
+    invalid(parsed.error, {
+      name: "Name",
+      email: "Email",
+      password: "Temporary password",
+      role: "Role",
+      classSectionId: "Class",
+      rollNumber: "Roll number",
+      studentId: "Student",
+    })
+  }
   if (!ASSIGNABLE.includes(parsed.data.role)) {
     throw new AppError("VALIDATION", "That role cannot be assigned here.")
   }
   const email = parsed.data.email.toLowerCase()
   if (await getDb().user.findUnique({ where: { email } })) {
-    throw new AppError("CONFLICT", "That email already belongs to an account.")
+    throw new AppError("CONFLICT", "Email: That email already belongs to an account.", {
+      email: "That email already belongs to an account.",
+    })
   }
   let classSection: { id: string; academicYearId: string } | null = null
   if (parsed.data.role === "STUDENT") {

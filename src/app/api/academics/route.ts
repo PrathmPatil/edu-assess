@@ -8,6 +8,7 @@ import {
   createClassSection,
   createClassSubject,
   createSubject,
+  createPerson,
   createTopic,
   enrollStudent,
 } from "@/server/services/academic"
@@ -45,6 +46,15 @@ const actions: Record<string, (actor: NonNullable<Awaited<ReturnType<typeof getA
   teacher: async (actor, body) => {
     await assignTeacher(actor, text(body, "classSubjectId"), text(body, "teacherId"))
     return "Teacher assigned."
+  },
+  newTeacher: async (actor, body) => {
+    await createPerson(actor, {
+      name: text(body, "name"),
+      email: text(body, "email"),
+      role: "TEACHER",
+      password: text(body, "password"),
+    })
+    return "Teacher added. Assign them to a class subject below."
   },
   enrolment: async (actor, body) => {
     await enrollStudent(actor, {
