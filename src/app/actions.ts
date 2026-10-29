@@ -91,7 +91,7 @@ export async function createSchoolAction(_state: ActionState, formData: FormData
       adminPassword: field(formData, "adminPassword"),
     })
     redirect(`/platform/schools/${created.organizationId}`)
-  })
+  }, { action: "createSchool" })
 }
 
 export async function activateSchoolAction(_state: ActionState, formData: FormData): Promise<ActionState> {

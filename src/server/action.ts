@@ -1,4 +1,5 @@
 import { unstable_rethrow } from "next/navigation"
+import { AppError } from "@/server/errors"
 import {
   actionNameFromStack,
   currentAccessIdentity,
@@ -8,7 +9,11 @@ import {
   type AccessEntry,
 } from "@/server/access-log"
 
-export type ActionState = { error?: string; notice?: string } | null
+export type ActionState = {
+  error?: string
+  notice?: string
+  fieldErrors?: Record<string, string>
+} | null
 
 export async function runAction(
   work: () => Promise<void>,
@@ -40,7 +45,8 @@ export async function runAction(
     const failure = statusForError(error)
     await finish(failure)
     if (failure.statusCode === 500) console.error(error)
-    return { error: failure.message }
+    const fieldErrors = error instanceof AppError ? error.fields : undefined
+    return fieldErrors ? { error: failure.message, fieldErrors } : { error: failure.message }
   }
 }
 

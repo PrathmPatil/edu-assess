@@ -1,8 +1,9 @@
+import { Prisma } from "@prisma/client"
 import { z } from "zod"
 import type { Actor } from "@/server/actor"
 import { writeAudit, PLATFORM_AUDIT_ACTIONS } from "@/server/audit"
 import { getDb } from "@/server/db"
-import { AppError, rethrowKnown, zodMessage } from "@/server/errors"
+import { AppError, labeledFieldErrors, rethrowKnown, zodFieldErrors } from "@/server/errors"
 import { hashPassword } from "@/server/passwords"
 import { assertPermission } from "@/server/permissions"
 
@@ -33,20 +34,33 @@ const createSchoolSchema = z.object({
     .regex(/[0-9]/, "Include a number."),
 })
 
+const SCHOOL_FIELD_LABELS: Record<string, string> = {
+  name: "School name",
+  slug: "Slug",
+  code: "School code",
+  city: "City",
+  board: "Board",
+  adminName: "First school admin",
+  adminEmail: "Admin email",
+  adminPassword: "Temporary password",
+}
+
 export type CreateSchoolInput = z.input<typeof createSchoolSchema>
 
 export async function createSchool(actor: Actor, input: CreateSchoolInput) {
   assertPermission(actor.role, "school.create")
   const parsed = createSchoolSchema.safeParse(input)
-  if (!parsed.success) throw new AppError("VALIDATION", zodMessage(parsed.error))
+  if (!parsed.success) {
+    const fields = zodFieldErrors(parsed.error)
+    throw new AppError("VALIDATION", labeledFieldErrors(fields, SCHOOL_FIELD_LABELS), fields)
+  }
   const data = parsed.data
   const email = data.adminEmail.toLowerCase()
   const existing = await getDb().user.findUnique({ where: { email } })
   if (existing) {
-    throw new AppError(
-      "CONFLICT",
-      "That email already belongs to an account.",
-    )
+    throw new AppError("CONFLICT", "Admin email: That email already belongs to an account.", {
+      adminEmail: "That email already belongs to an account.",
+    })
   }
   const passwordHash = await hashPassword(data.adminPassword)
   try {
@@ -88,6 +102,19 @@ export async function createSchool(actor: Actor, input: CreateSchoolInput) {
       return { organizationId: organization.id }
     })
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const target = JSON.stringify(error.meta?.target ?? "")
+      if (target.includes("slug")) {
+        throw new AppError("CONFLICT", "Slug: This slug is already used by another school.", {
+          slug: "This slug is already used by another school.",
+        })
+      }
+      if (target.includes("code")) {
+        throw new AppError("CONFLICT", "School code: This code is already used by another school.", {
+          code: "This code is already used by another school.",
+        })
+      }
+    }
     rethrowKnown(error, "A school with that slug or code already exists.")
   }
 }

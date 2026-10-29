@@ -1,32 +1,51 @@
 "use client"
 
-import { useActionState, type ReactNode } from "react"
+import { createContext, useActionState, useContext, type ReactNode } from "react"
 import { useFormStatus } from "react-dom"
 import { Button } from "@/components/ui/button"
 import type { ActionState } from "@/server/action"
+
+const FieldErrorContext = createContext<Record<string, string>>({})
+const EMPTY_FIELD_ERRORS: Record<string, string> = {}
+
+export function useFieldErrors() {
+  return useContext(FieldErrorContext)
+}
 
 export function ActionForm({
   action,
   children,
   className,
   confirm,
+  noValidate,
 }: {
   action: (state: ActionState, formData: FormData) => Promise<ActionState>
   children: ReactNode
   className?: string
   confirm?: string
+  noValidate?: boolean
 }) {
   const [state, formAction] = useActionState(action, null)
+  const fieldErrors = state?.fieldErrors ?? EMPTY_FIELD_ERRORS
+  const hasFieldErrors = Object.keys(fieldErrors).length > 0
   return (
     <form
       action={formAction}
       className={className}
+      noValidate={noValidate}
       onSubmit={(event) => {
         if (confirm && !window.confirm(confirm)) event.preventDefault()
       }}
     >
-      {children}
-      {state?.error ? (
+      <FieldErrorContext.Provider value={fieldErrors}>
+        {hasFieldErrors ? (
+          <p role="alert" className="text-sm text-destructive">
+            Check the fields marked below.
+          </p>
+        ) : null}
+        {children}
+      </FieldErrorContext.Provider>
+      {state?.error && !hasFieldErrors ? (
         <p role="alert" className="text-sm text-destructive">
           {state.error}
         </p>

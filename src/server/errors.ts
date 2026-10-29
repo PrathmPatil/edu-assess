@@ -8,17 +8,46 @@ export type ErrorCode =
   | "UNAUTHENTICATED"
 
 export class AppError extends Error {
+  readonly fields?: Record<string, string>
+
   constructor(
-    public readonly code: ErrorCode,
+    code: ErrorCode,
     message: string,
+    fields?: Record<string, string>,
   ) {
     super(message)
     this.name = "AppError"
+    this.code = code
+    this.fields = fields
   }
+
+  readonly code: ErrorCode
 }
 
 export function zodMessage(error: { issues: { message: string }[] }) {
   return error.issues[0]?.message ?? "Check the form and try again."
+}
+
+export function zodFieldErrors(error: { issues: { path: PropertyKey[]; message: string }[] }) {
+  const fields: Record<string, string> = {}
+  for (const issue of error.issues) {
+    const key = String(issue.path[0] ?? "")
+    if (!key) continue
+    const current = fields[key]
+    if (!current) fields[key] = issue.message
+    else if (!current.includes(issue.message)) fields[key] = `${current} ${issue.message}`
+  }
+  return fields
+}
+
+export function labeledFieldErrors(
+  fields: Record<string, string>,
+  labels: Record<string, string>,
+) {
+  const text = Object.entries(fields)
+    .map(([key, message]) => `${labels[key] ?? key}: ${message}`)
+    .join(" ")
+  return text || "Check the form and try again."
 }
 
 export function rethrowKnown(error: unknown, conflict: string): never {
