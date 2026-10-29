@@ -5,7 +5,7 @@ import { useFormStatus } from "react-dom"
 import { Button } from "@/components/ui/button"
 import type { ActionState } from "@/server/action"
 
-const FieldErrorContext = createContext<Record<string, string>>({})
+export const FieldErrorContext = createContext<Record<string, string>>({})
 const EMPTY_FIELD_ERRORS: Record<string, string> = {}
 
 export function useFieldErrors() {
@@ -63,16 +63,25 @@ export function Field({
   label,
   children,
   hint,
+  name,
 }: {
   label: string
   children: ReactNode
   hint?: string
+  name?: string
 }) {
+  const errors = useFieldErrors()
+  const message = name ? errors[name] : undefined
   return (
     <label className="grid gap-1.5 text-sm">
       <span className="font-medium">{label}</span>
       {children}
       {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
+      {message ? (
+        <span role="alert" className="text-sm text-destructive">
+          {message}
+        </span>
+      ) : null}
     </label>
   )
 }

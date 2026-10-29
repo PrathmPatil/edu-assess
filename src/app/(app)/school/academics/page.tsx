@@ -1,15 +1,6 @@
 import { Suspense } from "react"
-import {
-  assignTeacherAction,
-  createClassAction,
-  createSubjectAction,
-  createTopicAction,
-  createYearAction,
-  enrollAction,
-  importSyllabusAction,
-  offerSubjectAction,
-} from "@/app/actions"
-import { ActionForm, Field, Select, SubmitButton } from "@/components/forms"
+import { Field, Select } from "@/components/forms"
+import { JsonForm } from "@/components/json-form"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { classLabel } from "@/lib/labels"
@@ -63,21 +54,20 @@ async function Academics() {
           )}
         </div>
         {canEdit ? (
-          <ActionForm action={createYearAction} className="grid gap-3 rounded-xl border border-border bg-card p-4">
+          <JsonForm kind="year" className="grid gap-3 rounded-xl border border-border bg-card p-4" submitLabel="Add year" pendingLabel="Adding…">
             <h2 className="font-heading text-xl">Add a year</h2>
-            <Field label="Name">
-              <Input name="name" required className="h-10" placeholder="2026–27" />
+            <Field name="name" label="Name">
+              <Input name="name" className="h-10" placeholder="2026–27" />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Starts">
-                <Input name="startsOn" type="date" required className="h-10" />
+              <Field name="startsOn" label="Starts">
+                <Input name="startsOn" type="date" className="h-10" />
               </Field>
-              <Field label="Ends">
-                <Input name="endsOn" type="date" required className="h-10" />
+              <Field name="endsOn" label="Ends">
+                <Input name="endsOn" type="date" className="h-10" />
               </Field>
             </div>
-            <SubmitButton pendingLabel="Adding…">Add year</SubmitButton>
-          </ActionForm>
+          </JsonForm>
         ) : null}
       </section>
 
@@ -97,10 +87,10 @@ async function Academics() {
           )}
         </div>
         {canEdit ? (
-          <ActionForm action={createClassAction} className="grid gap-3 rounded-xl border border-border bg-card p-4">
+          <JsonForm kind="class" className="grid gap-3 rounded-xl border border-border bg-card p-4" submitLabel="Add class" pendingLabel="Adding…">
             <h2 className="font-heading text-xl">Add a class</h2>
-            <Field label="Academic year">
-              <Select name="academicYearId" required defaultValue={years[0]?.id ?? ""}>
+            <Field name="academicYearId" label="Academic year">
+              <Select name="academicYearId" defaultValue={years[0]?.id ?? ""}>
                 {years.length === 0 ? <option value="">Add a year first</option> : null}
                 {years.map((year) => (
                   <option key={year.id} value={year.id}>
@@ -110,15 +100,14 @@ async function Academics() {
               </Select>
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Grade">
-                <Input name="gradeLabel" required className="h-10" placeholder="10" />
+              <Field name="gradeLabel" label="Grade">
+                <Input name="gradeLabel" className="h-10" placeholder="10" />
               </Field>
-              <Field label="Division">
-                <Input name="division" required className="h-10" placeholder="A" />
+              <Field name="division" label="Division">
+                <Input name="division" className="h-10" placeholder="A" />
               </Field>
             </div>
-            <SubmitButton pendingLabel="Adding…">Add class</SubmitButton>
-          </ActionForm>
+          </JsonForm>
         ) : null}
       </section>
 
@@ -138,16 +127,15 @@ async function Academics() {
           )}
         </div>
         {canEdit ? (
-          <ActionForm action={createSubjectAction} className="grid gap-3 rounded-xl border border-border bg-card p-4">
+          <JsonForm kind="subject" className="grid gap-3 rounded-xl border border-border bg-card p-4" submitLabel="Add subject" pendingLabel="Adding…">
             <h2 className="font-heading text-xl">Add a subject</h2>
-            <Field label="Name">
-              <Input name="name" required className="h-10" placeholder="Physics" />
+            <Field name="name" label="Name">
+              <Input name="name" className="h-10" placeholder="Physics" />
             </Field>
-            <Field label="Code">
-              <Input name="code" required className="h-10" placeholder="PHY" />
+            <Field name="code" label="Code">
+              <Input name="code" className="h-10" placeholder="PHY" />
             </Field>
-            <SubmitButton pendingLabel="Adding…">Add subject</SubmitButton>
-          </ActionForm>
+          </JsonForm>
         ) : null}
       </section>
 
@@ -173,10 +161,10 @@ async function Academics() {
         )}
         {canEdit ? (
           <div className="grid gap-4 lg:grid-cols-2">
-            <ActionForm action={offerSubjectAction} className="grid gap-3 rounded-xl border border-border bg-card p-4">
+            <JsonForm kind="offering" className="grid gap-3 rounded-xl border border-border bg-card p-4" submitLabel="Offer subject" pendingLabel="Offering…">
               <h3 className="font-medium">Offer a subject</h3>
-              <Field label="Class">
-                <Select name="classSectionId" required defaultValue={classes[0]?.id ?? ""}>
+              <Field name="classSectionId" label="Class">
+                <Select name="classSectionId" defaultValue={classes[0]?.id ?? ""}>
                   {classes.map((item) => (
                     <option key={item.id} value={item.id}>
                       {classLabel(item.gradeLabel, item.division)}
@@ -184,8 +172,8 @@ async function Academics() {
                   ))}
                 </Select>
               </Field>
-              <Field label="Subject">
-                <Select name="subjectId" required defaultValue={subjects[0]?.id ?? ""}>
+              <Field name="subjectId" label="Subject">
+                <Select name="subjectId" defaultValue={subjects[0]?.id ?? ""}>
                   {subjects.map((subject) => (
                     <option key={subject.id} value={subject.id}>
                       {subject.name}
@@ -193,12 +181,11 @@ async function Academics() {
                   ))}
                 </Select>
               </Field>
-              <SubmitButton pendingLabel="Offering…">Offer subject</SubmitButton>
-            </ActionForm>
-            <ActionForm action={assignTeacherAction} className="grid gap-3 rounded-xl border border-border bg-card p-4">
+            </JsonForm>
+            <JsonForm kind="teacher" className="grid gap-3 rounded-xl border border-border bg-card p-4" submitLabel="Assign teacher" pendingLabel="Assigning…">
               <h3 className="font-medium">Assign a teacher</h3>
-              <Field label="Class subject">
-                <Select name="classSubjectId" required defaultValue={offerings[0]?.id ?? ""}>
+              <Field name="classSubjectId" label="Class subject">
+                <Select name="classSubjectId" defaultValue={offerings[0]?.id ?? ""}>
                   {offerings.map((offering) => (
                     <option key={offering.id} value={offering.id}>
                       {classLabel(offering.classSection.gradeLabel, offering.classSection.division)} · {offering.subject.name}
@@ -206,8 +193,8 @@ async function Academics() {
                   ))}
                 </Select>
               </Field>
-              <Field label="Teacher">
-                <Select name="teacherId" required defaultValue={teachers[0]?.id ?? ""}>
+              <Field name="teacherId" label="Teacher">
+                <Select name="teacherId" defaultValue={teachers[0]?.id ?? ""}>
                   {teachers.length === 0 ? <option value="">Add a teacher first</option> : null}
                   {teachers.map((teacher) => (
                     <option key={teacher.id} value={teacher.id}>
@@ -216,8 +203,7 @@ async function Academics() {
                   ))}
                 </Select>
               </Field>
-              <SubmitButton pendingLabel="Assigning…">Assign teacher</SubmitButton>
-            </ActionForm>
+            </JsonForm>
           </div>
         ) : null}
       </section>
@@ -238,10 +224,10 @@ async function Academics() {
           )}
         </div>
         {canEnroll ? (
-          <ActionForm action={enrollAction} className="grid gap-3 rounded-xl border border-border bg-card p-4">
+          <JsonForm kind="enrolment" className="grid gap-3 rounded-xl border border-border bg-card p-4" submitLabel="Enrol" pendingLabel="Enrolling…">
             <h2 className="font-heading text-xl">Enrol a student</h2>
-            <Field label="Student">
-              <Select name="studentId" required defaultValue={students[0]?.id ?? ""}>
+            <Field name="studentId" label="Student">
+              <Select name="studentId" defaultValue={students[0]?.id ?? ""}>
                 {students.length === 0 ? <option value="">Add a student first</option> : null}
                 {students.map((student) => (
                   <option key={student.id} value={student.id}>
@@ -250,8 +236,8 @@ async function Academics() {
                 ))}
               </Select>
             </Field>
-            <Field label="Class">
-              <Select name="classSectionId" required defaultValue={classes[0]?.id ?? ""}>
+            <Field name="classSectionId" label="Class">
+              <Select name="classSectionId" defaultValue={classes[0]?.id ?? ""}>
                 {classes.map((item) => (
                   <option key={item.id} value={item.id}>
                     {classLabel(item.gradeLabel, item.division)}
@@ -259,11 +245,10 @@ async function Academics() {
                 ))}
               </Select>
             </Field>
-            <Field label="Roll number">
-              <Input name="rollNumber" required className="h-10" />
+            <Field name="rollNumber" label="Roll number">
+              <Input name="rollNumber" className="h-10" />
             </Field>
-            <SubmitButton pendingLabel="Enrolling…">Enrol</SubmitButton>
-          </ActionForm>
+          </JsonForm>
         ) : null}
       </section>
 
@@ -284,10 +269,10 @@ async function Academics() {
           )}
         </div>
         {canEdit ? (
-          <ActionForm action={createTopicAction} className="grid gap-3 rounded-xl border border-border bg-card p-4">
+          <JsonForm kind="topic" className="grid gap-3 rounded-xl border border-border bg-card p-4" submitLabel="Add chapter" pendingLabel="Adding…">
             <h2 className="font-heading text-xl">Add a chapter</h2>
-            <Field label="Subject">
-              <Select name="subjectId" required defaultValue={subjects[0]?.id ?? ""}>
+            <Field name="subjectId" label="Subject">
+              <Select name="subjectId" defaultValue={subjects[0]?.id ?? ""}>
                 {subjects.map((subject) => (
                   <option key={subject.id} value={subject.id}>
                     {subject.name}
@@ -295,17 +280,16 @@ async function Academics() {
                 ))}
               </Select>
             </Field>
-            <Field label="Chapter">
-              <Input name="chapter" required className="h-10" placeholder="Motion" />
+            <Field name="chapter" label="Chapter">
+              <Input name="chapter" className="h-10" placeholder="Motion" />
             </Field>
-            <Field label="Topic">
-              <Input name="title" required className="h-10" placeholder="Equations of motion" />
+            <Field name="title" label="Topic">
+              <Input name="title" className="h-10" placeholder="Equations of motion" />
             </Field>
-            <Field label="Learning outcome">
-              <Textarea name="learningOutcome" required minLength={8} className="min-h-20" />
+            <Field name="learningOutcome" label="Learning outcome">
+              <Textarea name="learningOutcome" className="min-h-20" />
             </Field>
-            <SubmitButton pendingLabel="Adding…">Add chapter</SubmitButton>
-          </ActionForm>
+          </JsonForm>
         ) : null}
       </section>
 
@@ -328,10 +312,10 @@ async function Academics() {
           )}
         </div>
         {canEdit ? (
-          <ActionForm action={importSyllabusAction} className="grid gap-3 rounded-xl border border-border bg-card p-4">
+          <JsonForm kind="syllabus" className="grid gap-3 rounded-xl border border-border bg-card p-4" submitLabel="Add chapters" pendingLabel="Reading…">
             <h2 className="font-heading text-xl">Paste a syllabus</h2>
-            <Field label="Subject">
-              <Select name="subjectId" required defaultValue={subjects[0]?.id ?? ""}>
+            <Field name="subjectId" label="Subject">
+              <Select name="subjectId" defaultValue={subjects[0]?.id ?? ""}>
                 {subjects.map((subject) => (
                   <option key={subject.id} value={subject.id}>
                     {subject.name}
@@ -339,14 +323,13 @@ async function Academics() {
                 ))}
               </Select>
             </Field>
-            <Field label="Title">
-              <Input name="title" required minLength={3} className="h-10" placeholder="Class 10 Physics 2026–27" />
+            <Field name="title" label="Title">
+              <Input name="title" className="h-10" placeholder="Class 10 Physics 2026–27" />
             </Field>
-            <Field label="Text" hint="Start each chapter with a line like “Chapter 1 Motion” or “1. Motion”.">
-              <Textarea name="body" required minLength={20} className="min-h-36" />
+            <Field name="body" label="Text" hint="Start each chapter with a line like “Chapter 1 Motion” or “1. Motion”.">
+              <Textarea name="body" className="min-h-36" />
             </Field>
-            <SubmitButton pendingLabel="Reading…">Add chapters</SubmitButton>
-          </ActionForm>
+          </JsonForm>
         ) : null}
       </section>
     </div>

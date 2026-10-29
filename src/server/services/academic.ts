@@ -4,7 +4,14 @@ import type { Actor } from "@/server/actor"
 import { liveOrganization, requireOrg } from "@/server/actor"
 import { writeAudit } from "@/server/audit"
 import { getDb } from "@/server/db"
-import { AppError, rethrowKnown, zodMessage } from "@/server/errors"
+import {
+  AppError,
+  labeledFieldErrors,
+  rethrowFieldConflict,
+  rethrowKnown,
+  zodFieldErrors,
+  zodMessage,
+} from "@/server/errors"
 import { hashPassword } from "@/server/passwords"
 import { assertPermission, type Permission } from "@/server/permissions"
 
@@ -104,6 +111,14 @@ export async function getWorkspace(actor: Actor) {
   }
 }
 
+function invalid(
+  error: { issues: { path: PropertyKey[]; message: string }[] },
+  labels: Record<string, string>,
+): never {
+  const fields = zodFieldErrors(error)
+  throw new AppError("VALIDATION", labeledFieldErrors(fields, labels), fields)
+}
+
 const yearSchema = z.object({
   name: z.string().trim().min(4, "Name the academic year.").max(40),
   startsOn: z.string().min(1, "Choose a start date."),
@@ -117,14 +132,19 @@ export async function createAcademicYear(
   assertPermission(actor.role, "academic_year.manage")
   const organizationId = (await liveOrganization(actor)).id
   const parsed = yearSchema.safeParse(input)
-  if (!parsed.success) throw new AppError("VALIDATION", zodMessage(parsed.error))
+  if (!parsed.success) invalid(parsed.error, { name: "Name", startsOn: "Starts", endsOn: "Ends" })
   const startsOn = new Date(parsed.data.startsOn)
   const endsOn = new Date(parsed.data.endsOn)
-  if (Number.isNaN(startsOn.getTime()) || Number.isNaN(endsOn.getTime())) {
-    throw new AppError("VALIDATION", "Enter valid dates.")
+  if (Number.isNaN(startsOn.getTime())) {
+    throw new AppError("VALIDATION", "Starts: Choose a real start date.", { startsOn: "Choose a real start date." })
+  }
+  if (Number.isNaN(endsOn.getTime())) {
+    throw new AppError("VALIDATION", "Ends: Choose a real end date.", { endsOn: "Choose a real end date." })
   }
   if (endsOn <= startsOn) {
-    throw new AppError("VALIDATION", "The year must end after it starts.")
+    throw new AppError("VALIDATION", "Ends: The year must end after it starts.", {
+      endsOn: "The year must end after it starts.",
+    })
   }
   const existingCurrent = await getDb().academicYear.count({
     where: { organizationId, isCurrent: true },
@@ -140,7 +160,7 @@ export async function createAcademicYear(
       },
     })
   } catch (error) {
-    rethrowKnown(error, "That academic year already exists.")
+    rethrowFieldConflict(error, "name", "That academic year already exists.")
   }
 }
 
@@ -157,7 +177,9 @@ export async function createClassSection(
   assertPermission(actor.role, "class.manage")
   const organizationId = (await liveOrganization(actor)).id
   const parsed = classSchema.safeParse(input)
-  if (!parsed.success) throw new AppError("VALIDATION", zodMessage(parsed.error))
+  if (!parsed.success) {
+    invalid(parsed.error, { academicYearId: "Academic year", gradeLabel: "Grade", division: "Division" })
+  }
   const year = await getDb().academicYear.findFirst({
     where: { id: parsed.data.academicYearId, organizationId },
   })
@@ -172,7 +194,7 @@ export async function createClassSection(
       },
     })
   } catch (error) {
-    rethrowKnown(error, "That class and division already exist this year.")
+    rethrowFieldConflict(error, "division", "That class and division already exist this year.")
   }
 }
 
@@ -192,13 +214,13 @@ export async function createSubject(
   assertPermission(actor.role, "subject.manage")
   const organizationId = (await liveOrganization(actor)).id
   const parsed = subjectSchema.safeParse(input)
-  if (!parsed.success) throw new AppError("VALIDATION", zodMessage(parsed.error))
+  if (!parsed.success) invalid(parsed.error, { name: "Name", code: "Code" })
   try {
     return await getDb().subject.create({
       data: { organizationId, name: parsed.data.name, code: parsed.data.code },
     })
   } catch (error) {
-    rethrowKnown(error, "That subject code is already used.")
+    rethrowFieldConflict(error, "code", "That subject code is already used.")
   }
 }
 
@@ -215,15 +237,22 @@ export async function createClassSubject(
     }),
     getDb().subject.findFirst({ where: { id: subjectId, organizationId } }),
   ])
-  if (!classSection || !subject) {
-    throw new AppError("NOT_FOUND", "Class or subject not found in this school.")
+  if (!classSection) {
+    throw new AppError("NOT_FOUND", "Class: Choose a class in this school.", {
+      classSectionId: "Choose a class in this school.",
+    })
+  }
+  if (!subject) {
+    throw new AppError("NOT_FOUND", "Subject: Choose a subject in this school.", {
+      subjectId: "Choose a subject in this school.",
+    })
   }
   try {
     return await getDb().classSubject.create({
       data: { organizationId, classSectionId, subjectId },
     })
   } catch (error) {
-    rethrowKnown(error, "That subject is already offered to this class.")
+    rethrowFieldConflict(error, "subjectId", "That subject is already offered to this class.")
   }
 }
 
@@ -237,7 +266,11 @@ export async function assignTeacher(
   const offering = await getDb().classSubject.findFirst({
     where: { id: classSubjectId, organizationId },
   })
-  if (!offering) throw new AppError("NOT_FOUND", "Class subject not found.")
+  if (!offering) {
+    throw new AppError("NOT_FOUND", "Class subject: Choose a class subject.", {
+      classSubjectId: "Choose a class subject.",
+    })
+  }
   const teacher = await getDb().roleAssignment.findFirst({
     where: {
       organizationId,
@@ -248,23 +281,22 @@ export async function assignTeacher(
     },
   })
   if (!teacher) {
-    throw new AppError(
-      "VALIDATION",
-      "Choose an active teacher in this school.",
-    )
+    throw new AppError("VALIDATION", "Teacher: Choose an active teacher in this school.", {
+      teacherId: "Choose an active teacher in this school.",
+    })
   }
   try {
     return await getDb().teacherAssignment.create({
       data: { organizationId, classSubjectId, userId: teacherId },
     })
   } catch (error) {
-    rethrowKnown(error, "That teacher is already assigned here.")
+    rethrowFieldConflict(error, "teacherId", "That teacher is already assigned here.")
   }
 }
 
 const enrollSchema = z.object({
-  classSectionId: z.uuid(),
-  studentId: z.uuid(),
+  classSectionId: z.uuid("Choose a class."),
+  studentId: z.uuid("Choose a student."),
   rollNumber: z.string().trim().min(1, "Enter a roll number.").max(12),
 })
 
@@ -275,11 +307,17 @@ export async function enrollStudent(
   assertPermission(actor.role, "enrollment.manage")
   const organizationId = (await liveOrganization(actor)).id
   const parsed = enrollSchema.safeParse(input)
-  if (!parsed.success) throw new AppError("VALIDATION", zodMessage(parsed.error))
+  if (!parsed.success) {
+    invalid(parsed.error, { classSectionId: "Class", studentId: "Student", rollNumber: "Roll number" })
+  }
   const classSection = await getDb().classSection.findFirst({
     where: { id: parsed.data.classSectionId, organizationId },
   })
-  if (!classSection) throw new AppError("NOT_FOUND", "Class not found.")
+  if (!classSection) {
+    throw new AppError("NOT_FOUND", "Class: Choose a class in this school.", {
+      classSectionId: "Choose a class in this school.",
+    })
+  }
   const student = await getDb().roleAssignment.findFirst({
     where: {
       organizationId,
@@ -289,7 +327,9 @@ export async function enrollStudent(
     },
   })
   if (!student) {
-    throw new AppError("VALIDATION", "Choose a student in this school.")
+    throw new AppError("VALIDATION", "Student: Choose a student in this school.", {
+      studentId: "Choose a student in this school.",
+    })
   }
   try {
     return await getDb().enrollment.create({
@@ -302,15 +342,16 @@ export async function enrollStudent(
       },
     })
   } catch (error) {
-    rethrowKnown(
+    rethrowFieldConflict(
       error,
+      "rollNumber",
       "That student is already enrolled this year, or the roll number is taken.",
     )
   }
 }
 
 const topicSchema = z.object({
-  subjectId: z.uuid(),
+  subjectId: z.uuid("Choose a subject."),
   chapter: z.string().trim().min(1, "Name the chapter.").max(80),
   title: z.string().trim().min(2, "Name the topic.").max(120),
   learningOutcome: z
@@ -332,7 +373,14 @@ export async function createTopic(
     throw new AppError("FORBIDDEN", "You cannot edit the syllabus.")
   }
   const parsed = topicSchema.safeParse(input)
-  if (!parsed.success) throw new AppError("VALIDATION", zodMessage(parsed.error))
+  if (!parsed.success) {
+    invalid(parsed.error, {
+      subjectId: "Subject",
+      chapter: "Chapter",
+      title: "Topic",
+      learningOutcome: "Learning outcome",
+    })
+  }
   const subject = await getDb().subject.findFirst({
     where: { id: parsed.data.subjectId, organizationId: organization.id },
   })

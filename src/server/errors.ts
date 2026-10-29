@@ -59,3 +59,13 @@ export function rethrowKnown(error: unknown, conflict: string): never {
   }
   throw error
 }
+
+export function rethrowFieldConflict(error: unknown, field: string, message: string): never {
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  ) {
+    throw new AppError("CONFLICT", message, { [field]: message })
+  }
+  throw error
+}

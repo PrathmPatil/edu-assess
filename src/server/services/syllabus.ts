@@ -3,12 +3,12 @@ import type { Actor } from "@/server/actor"
 import { liveOrganization, requireOrg } from "@/server/actor"
 import { writeAudit } from "@/server/audit"
 import { getDb } from "@/server/db"
-import { AppError, zodMessage } from "@/server/errors"
+import { AppError, labeledFieldErrors, zodFieldErrors } from "@/server/errors"
 import { assertPermission } from "@/server/permissions"
 
 const importSchema = z.object({
-  subjectId: z.uuid(),
-  title: z.string().trim().min(3).max(140),
+  subjectId: z.uuid("Choose a subject."),
+  title: z.string().trim().min(3, "Enter a title.").max(140),
   body: z.string().trim().min(20, "Paste the syllabus text.").max(20000),
 })
 
@@ -43,14 +43,23 @@ export async function importSyllabus(actor: Actor, input: z.input<typeof importS
   assertPermission(actor.role, "subject.manage")
   const organization = await liveOrganization(actor)
   const parsed = importSchema.safeParse(input)
-  if (!parsed.success) throw new AppError("VALIDATION", zodMessage(parsed.error))
+  if (!parsed.success) {
+    const fields = zodFieldErrors(parsed.error)
+    throw new AppError(
+      "VALIDATION",
+      labeledFieldErrors(fields, { subjectId: "Subject", title: "Title", body: "Text" }),
+      fields,
+    )
+  }
   const subject = await getDb().subject.findFirst({
     where: { id: parsed.data.subjectId, organizationId: organization.id },
   })
   if (!subject) throw new AppError("NOT_FOUND", "Subject not found.")
   const chapters = parseSyllabus(parsed.data.body)
   if (chapters.length === 0) {
-    throw new AppError("VALIDATION", "No chapters were found in that text.")
+    throw new AppError("VALIDATION", "Text: No chapters were found in that text.", {
+      body: "No chapters were found in that text.",
+    })
   }
   const existing = await getDb().syllabusTopic.count({ where: { subjectId: subject.id } })
   await getDb().$transaction(async (tx) => {
