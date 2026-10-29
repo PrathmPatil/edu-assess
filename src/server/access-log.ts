@@ -121,7 +121,9 @@ export async function recordAccess(entry: AccessEntry, hint?: ClientSystem | Acc
           email: "",
           sessionId: null as string | null,
         }
-      : await currentAccessIdentity()
+      : preset?.sessionId
+        ? preset
+        : await currentAccessIdentity()
     const signedIn = live.sessionId || !preset?.sessionId ? live : preset
     let userId = signedIn.userId
     let organizationId = signedIn.organizationId

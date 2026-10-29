@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect } from "react"
-import { createSchoolAction } from "@/app/actions"
-import { ActionForm, SubmitButton, useFieldErrors } from "@/components/forms"
+import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
@@ -62,28 +62,73 @@ const FIELDS = [
   },
 ] as const
 
-export function SchoolForm() {
-  return (
-    <ActionForm action={createSchoolAction} className="space-y-3" noValidate>
-      <SchoolFields />
-      <SubmitButton>Create school</SubmitButton>
-    </ActionForm>
-  )
+type SchoolResponse = {
+  organizationId?: string
+  error?: string
+  fieldErrors?: Record<string, string>
 }
 
-function SchoolFields() {
-  const errors = useFieldErrors()
-  const first = Object.keys(errors)[0]
+export function SchoolForm() {
+  const router = useRouter()
+  const [pending, setPending] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [formError, setFormError] = useState("")
+  const first = Object.keys(fieldErrors)[0]
+
   useEffect(() => {
     if (!first) return
     document.getElementById(first)?.focus()
   }, [first])
+
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const body = Object.fromEntries(new FormData(event.currentTarget).entries())
+    setPending(true)
+    setFieldErrors({})
+    setFormError("")
+    try {
+      const response = await fetch("/api/schools", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      })
+      const data = (await response.json().catch(() => null)) as SchoolResponse | null
+      if (!response.ok || !data?.organizationId) {
+        setFieldErrors(data?.fieldErrors ?? {})
+        setFormError(
+          data?.fieldErrors && Object.keys(data.fieldErrors).length > 0
+            ? ""
+            : data?.error || "Could not create the school.",
+        )
+        setPending(false)
+        return
+      }
+      router.push(`/platform/schools/${data.organizationId}`)
+    } catch {
+      setFormError("The server did not receive that request. Try again.")
+      setPending(false)
+    }
+  }
+
   return (
-    <>
+    <form className="space-y-3" noValidate onSubmit={onSubmit}>
+      {Object.keys(fieldErrors).length > 0 ? (
+        <p role="alert" className="text-sm text-destructive">
+          Check the fields marked below.
+        </p>
+      ) : null}
+      {formError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {formError}
+        </p>
+      ) : null}
       {FIELDS.map((field) => (
-        <SchoolField key={field.name} {...field} error={errors[field.name]} />
+        <SchoolField key={field.name} {...field} error={fieldErrors[field.name]} />
       ))}
-    </>
+      <Button type="submit" size="lg" disabled={pending} className="h-10 px-4">
+        {pending ? "Saving…" : "Create school"}
+      </Button>
+    </form>
   )
 }
 

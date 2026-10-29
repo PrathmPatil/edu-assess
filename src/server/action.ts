@@ -38,7 +38,7 @@ export async function runAction(
     return null
   } catch (error) {
     if (isRedirectError(error)) {
-      await finish({ statusCode: 303, status: "REDIRECT" })
+      void finish({ statusCode: 303, status: "REDIRECT" })
       unstable_rethrow(error)
     }
     unstable_rethrow(error)
