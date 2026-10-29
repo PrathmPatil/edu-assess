@@ -1,0 +1,503 @@
+"use client"
+
+import Link from "next/link"
+import { useEffect, useMemo, useState } from "react"
+import { CodeEditor } from "@/components/code-editor"
+import { Button } from "@/components/ui/button"
+import { runCases } from "@/lib/code-runner"
+import {
+  LANGUAGES,
+  type CaseResult,
+  type CodingQuestion,
+  type CodingWorkspaceData,
+  type LanguageId,
+} from "@/lib/programming-problems"
+
+type Files = Record<LanguageId, string>
+
+type Slot = {
+  language: LanguageId
+  files: Files
+}
+
+function filesFor(question: CodingQuestion, saved?: { language: LanguageId; files: Files }): Slot {
+  const files = { ...question.starters }
+  if (saved) {
+    for (const language of LANGUAGES) {
+      if (saved.files[language.id]?.trim()) files[language.id] = saved.files[language.id]
+    }
+  }
+  return { language: saved?.language ?? "python", files }
+}
+
+function clockLabel(seconds: number) {
+  const safe = Math.max(0, seconds)
+  const hours = Math.floor(safe / 3600)
+  const minutes = Math.floor((safe % 3600) / 60)
+  const rest = safe % 60
+  return [hours, minutes, rest].map((part) => String(part).padStart(2, "0")).join(":")
+}
+
+export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData; exitHref: string }) {
+  const [index, setIndex] = useState(0)
+  const [slots, setSlots] = useState<Slot[]>(() =>
+    data.questions.map((question) => filesFor(question, data.drafts.find((draft) => draft.examQuestionId === question.examQuestionId))),
+  )
+  const [panel, setPanel] = useState<"problem" | "code">("problem")
+  const [results, setResults] = useState<Record<string, CaseResult[]>>({})
+  const [custom, setCustom] = useState("")
+  const [customOutput, setCustomOutput] = useState("")
+  const [running, setRunning] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [notice, setNotice] = useState("")
+  const [error, setError] = useState("")
+  const [savedAt, setSavedAt] = useState("")
+  const [confirming, setConfirming] = useState(false)
+  const [locked, setLocked] = useState(data.locked)
+  const [summary, setSummary] = useState<{ title: string; passed: number; total: number }[] | null>(null)
+  const [remaining, setRemaining] = useState<number | null>(null)
+
+  const question = data.questions[index] ?? data.questions[0]
+  const slot = slots[index]
+  const language = LANGUAGES.find((item) => item.id === slot?.language) ?? LANGUAGES[0]
+  const source = slot?.files[slot.language] ?? ""
+  const shown = results[question?.examQuestionId ?? ""] ?? []
+  const sampleResults = shown.filter((item) => !item.hidden)
+
+  useEffect(() => {
+    const storageKey = `pariksha-programming-clock:${data.examId}`
+    const tick = () => {
+      if (data.expiresAt) {
+        setRemaining(Math.floor((new Date(data.expiresAt).getTime() - Date.now()) / 1000))
+        return
+      }
+      if (data.mode === "preview") {
+        setRemaining(null)
+        return
+      }
+      const existing = window.localStorage.getItem(storageKey)
+      const started = existing ? Number(existing) : Date.now()
+      if (!existing) window.localStorage.setItem(storageKey, String(started))
+      setRemaining(data.durationMinutes * 60 - Math.floor((Date.now() - started) / 1000))
+    }
+    tick()
+    const timer = window.setInterval(tick, 1000)
+    return () => window.clearInterval(timer)
+  }, [data.durationMinutes, data.examId, data.expiresAt, data.mode])
+
+  const timeUp = data.mode !== "preview" && remaining !== null && remaining <= 0
+  const frozen = locked || timeUp
+
+  const passedCount = useMemo(() => sampleResults.filter((item) => item.pass).length, [sampleResults])
+
+  function updateSource(value: string) {
+    setSlots((current) =>
+      current.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, files: { ...item.files, [item.language]: value } } : item,
+      ),
+    )
+  }
+
+  function updateLanguage(languageId: LanguageId) {
+    setSlots((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, language: languageId } : item)))
+    setResults((current) => {
+      const next = { ...current }
+      delete next[question.examQuestionId]
+      return next
+    })
+    setCustomOutput("")
+  }
+
+  async function save(target = index) {
+    const current = slots[target]
+    const currentQuestion = data.questions[target]
+    if (!current || !currentQuestion || frozen) return false
+    setSaving(true)
+    setError("")
+    try {
+      const response = await fetch("/api/programming/draft", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          examId: data.examId,
+          examQuestionId: currentQuestion.examQuestionId,
+          language: current.language,
+          files: current.files,
+        }),
+      })
+      const body = (await response.json().catch(() => null)) as { error?: string; savedAt?: string } | null
+      if (!response.ok) {
+        setError(body?.error || "That did not save.")
+        return false
+      }
+      const when = new Date(body?.savedAt ?? Date.now())
+      setSavedAt(
+        when.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }),
+      )
+      setNotice("Saved.")
+      return true
+    } catch {
+      setError("The server did not receive that save.")
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function run(cases = question.cases.filter((item) => !item.hidden)) {
+    if (!language.runnable) {
+      setError("Run checks Python and JavaScript in this browser. Java and C++ are saved for the teacher. The server does not execute code.")
+      setPanel("code")
+      return null
+    }
+    if (!source.trim()) {
+      setError("Write the function before you run it.")
+      return null
+    }
+    setRunning(true)
+    setError("")
+    setNotice("")
+    try {
+      const outcome = await runCases(slot.language, source, question, cases)
+      setResults((current) => ({ ...current, [question.examQuestionId]: outcome }))
+      if (custom.trim()) {
+        const extra = await runCases(slot.language, source, question, [{ input: custom.trim(), expected: "", hidden: false }])
+        setCustomOutput(extra[0]?.actual ?? "")
+      } else {
+        setCustomOutput("")
+      }
+      setPanel("code")
+      return outcome
+    } catch {
+      setError("The program could not be checked.")
+      return null
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  async function finish() {
+    setConfirming(false)
+    setRunning(true)
+    setError("")
+    const rows: { title: string; passed: number; total: number }[] = []
+    try {
+      for (let position = 0; position < data.questions.length; position += 1) {
+        const item = data.questions[position]
+        const itemSlot = slots[position]
+        if (!item || !itemSlot) continue
+        const runnable = LANGUAGES.find((entry) => entry.id === itemSlot.language)?.runnable
+        if (!runnable) {
+          rows.push({ title: item.title, passed: 0, total: item.cases.length })
+          continue
+        }
+        const outcome = await runCases(itemSlot.language, itemSlot.files[itemSlot.language], item, item.cases)
+        setResults((current) => ({ ...current, [item.examQuestionId]: outcome }))
+        rows.push({ title: item.title, passed: outcome.filter((row) => row.pass).length, total: outcome.length })
+      }
+      setSummary(rows)
+      if (data.mode === "preview") {
+        setNotice("Checked in this browser. A preview does not submit a student's paper.")
+        return
+      }
+      const response = await fetch("/api/programming/submit", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          examId: data.examId,
+          language: slot.language,
+          answers: data.questions.map((item, itemIndex) => ({
+            examQuestionId: item.examQuestionId,
+            files: slots[itemIndex]?.files ?? item.starters,
+          })),
+        }),
+      })
+      const body = (await response.json().catch(() => null)) as { error?: string; official?: boolean } | null
+      if (!response.ok) {
+        setError(body?.error || "The paper was not submitted.")
+        return
+      }
+      setLocked(true)
+      setNotice(
+        body?.official
+          ? "Paper submitted. A teacher confirms the mark. Results appear after the school publishes them."
+          : "Practice submitted. The case check is not the official mark.",
+      )
+    } catch {
+      setError("The server did not receive that submission.")
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  if (!question || !slot) return null
+  const hiddenCount = question.cases.filter((item) => item.hidden).length
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-background">
+      <header className="flex items-center gap-3 border-b border-border px-3 py-2">
+        <Link href={exitHref} className="shrink-0 text-sm text-primary">
+          Exit
+        </Link>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium">{data.title}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {data.classLabel} · Question {question.number} of {data.questions.length} · {data.totalMarks} marks
+          </p>
+        </div>
+        <p className="ml-auto shrink-0 font-mono text-sm tabular-nums">
+          {remaining === null ? `${data.durationMinutes} min` : clockLabel(remaining)}
+        </p>
+      </header>
+
+      {data.mode === "preview" ? (
+        <p className="border-b border-border bg-accent px-3 py-2 text-xs text-muted-foreground">
+          Preview. Python and JavaScript run in this browser. This is not an official student script.
+        </p>
+      ) : null}
+      {error ? (
+        <p role="alert" className="border-b border-destructive/30 bg-card px-3 py-2 text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {notice || timeUp ? (
+        <p role="status" className="border-b border-border bg-card px-3 py-2 text-sm text-primary">
+          {timeUp ? "Time is up." : notice}
+          {savedAt && !timeUp ? ` ${savedAt} IST` : ""}
+        </p>
+      ) : null}
+
+      <div className="flex gap-1 overflow-x-auto border-b border-border px-2 py-2 lg:hidden">
+        {data.questions.map((item, itemIndex) => (
+          <button
+            key={item.examQuestionId}
+            type="button"
+            onClick={() => {
+              setCustom("")
+              setCustomOutput("")
+              setIndex(itemIndex)
+            }}
+            className={`shrink-0 rounded-md px-2 py-1 font-mono text-xs ${itemIndex === index ? "bg-primary text-primary-foreground" : "bg-muted"}`}
+          >
+            Q{item.number}
+          </button>
+        ))}
+      </div>
+      <div className="flex border-b border-border lg:hidden">
+        <button type="button" onClick={() => setPanel("problem")} className={`flex-1 py-2 text-sm ${panel === "problem" ? "border-b-2 border-primary font-medium" : ""}`}>
+          Problem
+        </button>
+        <button type="button" onClick={() => setPanel("code")} className={`flex-1 py-2 text-sm ${panel === "code" ? "border-b-2 border-primary font-medium" : ""}`}>
+          Code
+        </button>
+      </div>
+
+      <div className="grid min-h-0 flex-1 lg:grid-cols-[11rem_minmax(0,1fr)_minmax(0,1.05fr)]">
+        <aside className="hidden overflow-y-auto border-r border-border p-2 lg:block">
+          <p className="px-2 pb-2 text-xs font-medium text-muted-foreground">Questions</p>
+          <ol className="space-y-1">
+            {data.questions.map((item, itemIndex) => {
+              const outcome = results[item.examQuestionId]
+              const publicCases = outcome?.filter((row) => !row.hidden) ?? []
+              const state = !outcome
+                ? "text-muted-foreground"
+                : publicCases.every((row) => row.pass)
+                  ? "text-emerald-700"
+                  : "text-destructive"
+              return (
+                <li key={item.examQuestionId}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustom("")
+                      setCustomOutput("")
+                      setIndex(itemIndex)
+                    }}
+                    className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-sm ${itemIndex === index ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+                  >
+                    <span className="truncate">Q{item.number}</span>
+                    <span className={`text-xs ${itemIndex === index ? "" : state}`}>{item.marks}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+        </aside>
+
+        <section className={`${panel === "problem" ? "flex" : "hidden lg:flex"} min-h-0 flex-col overflow-y-auto border-r border-border p-4`}>
+          <p className="text-xs text-muted-foreground">Question {question.number} · {question.marks} marks</p>
+          <h1 className="mt-1 font-heading text-2xl">{question.title}</h1>
+          <p className="mt-3 text-sm leading-6">{question.prompt}</p>
+          <div className="mt-4 rounded-lg border border-border bg-card p-3">
+            <h2 className="text-sm font-medium">Function</h2>
+            <p className="mt-1 font-mono text-sm">{question.signature}</p>
+          </div>
+          <div className="mt-3 rounded-lg border border-border bg-card p-3">
+            <h2 className="text-sm font-medium">Important points</h2>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
+              {question.points.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="mt-4 space-y-3">
+            {question.cases.filter((item) => !item.hidden).map((item, caseIndex) => (
+              <div key={`${item.input}-${item.expected}`} className="grid gap-2 sm:grid-cols-2">
+                <div className="rounded-lg bg-muted p-3">
+                  <p className="text-xs font-medium text-muted-foreground">Sample input {caseIndex + 1}</p>
+                  <pre className="mt-1 overflow-x-auto font-mono text-sm">{item.input}</pre>
+                </div>
+                <div className="rounded-lg bg-muted p-3">
+                  <p className="text-xs font-medium text-muted-foreground">Sample output {caseIndex + 1}</p>
+                  <pre className="mt-1 overflow-x-auto font-mono text-sm">{item.expected}</pre>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-sm text-muted-foreground">
+            Run checks the sample cases. Submit also checks {hiddenCount} hidden {hiddenCount === 1 ? "case" : "cases"}. Return the value from the function. The server does not run the program.
+          </p>
+        </section>
+
+        <section className={`${panel === "code" ? "flex" : "hidden lg:flex"} min-h-0 min-w-0 flex-col`}>
+          <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+            <label className="text-xs text-muted-foreground" htmlFor="language">
+              Language
+            </label>
+            <select
+              id="language"
+              value={slot.language}
+              disabled={frozen}
+              onChange={(event) => updateLanguage(event.target.value as LanguageId)}
+              className="h-8 rounded-md border border-input bg-card px-2 text-sm"
+            >
+              {LANGUAGES.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                  {item.runnable ? "" : " · saved only"}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="ml-auto text-xs text-muted-foreground underline-offset-2 hover:underline"
+              disabled={frozen}
+              onClick={() => updateSource(question.starters[slot.language])}
+            >
+              Reset code
+            </button>
+          </div>
+          <CodeEditor value={source} onChange={updateSource} readOnly={frozen} label={`Code for ${question.title}`} />
+          <div className="max-h-48 overflow-y-auto border-t border-border bg-card px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-medium">Test cases</h2>
+              {sampleResults.length > 0 ? (
+                <p className={`text-xs ${passedCount === sampleResults.length ? "text-emerald-700" : "text-destructive"}`}>
+                  {passedCount} / {sampleResults.length} sample cases passed
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">Run to compare your return value with the sample output.</p>
+              )}
+            </div>
+            <ul className="mt-2 space-y-2">
+              {sampleResults.map((item, caseIndex) => (
+                <li key={`${item.input}-${caseIndex}`} className="rounded-md border border-border p-2 text-xs">
+                  <p className={`font-medium ${item.pass ? "text-emerald-700" : "text-destructive"}`}>
+                    Sample case {caseIndex + 1} · {item.pass ? "Passed" : "Wrong answer"}
+                  </p>
+                  <p className="mt-1 font-mono">Input {item.input}</p>
+                  <p className="font-mono">Expected {item.expected}</p>
+                  <p className="font-mono">Output {item.actual}</p>
+                </li>
+              ))}
+              {shown.filter((item) => item.hidden).map((item, caseIndex) => (
+                <li key={`hidden-${caseIndex}`} className="rounded-md border border-border p-2 text-xs">
+                  <p className={`font-medium ${item.pass ? "text-emerald-700" : "text-destructive"}`}>
+                    Hidden case {caseIndex + 1} · {item.pass ? "Passed" : "Wrong answer"}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <label className="mt-3 grid gap-1 text-xs">
+              Custom input
+              <input
+                value={custom}
+                onChange={(event) => setCustom(event.target.value)}
+                placeholder="4"
+                className="h-8 rounded-md border border-input bg-background px-2 font-mono text-sm"
+              />
+            </label>
+            {customOutput ? <p className="mt-1 font-mono text-xs">Custom output {customOutput}</p> : null}
+            {summary ? (
+              <ul className="mt-3 space-y-1 text-xs">
+                {summary.map((row) => (
+                  <li key={row.title}>
+                    {row.title}: {row.passed}/{row.total}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </section>
+      </div>
+
+      {confirming ? (
+        <div className="border-t border-border bg-accent px-3 py-3 text-sm">
+          <p>
+            {data.mode === "preview"
+              ? "Check every question in this browser. This does not submit a student's paper."
+              : data.mode === "exam"
+                ? "Submit the paper? You cannot change it after this. A teacher confirms the official mark."
+                : "Finish this practice? The case check is stored, and it is not the official mark."}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={() => void finish()} disabled={running}>
+              {running ? "Checking…" : data.mode === "preview" ? "Check all" : "Submit paper"}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      <footer className="flex flex-wrap items-center gap-2 border-t border-border bg-card px-3 py-2">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            setCustom("")
+            setCustomOutput("")
+            setIndex((value) => Math.max(0, value - 1))
+          }}
+          disabled={index === 0}
+        >
+          Previous
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            setCustom("")
+            setCustomOutput("")
+            setIndex((value) => Math.min(data.questions.length - 1, value + 1))
+          }}
+          disabled={index === data.questions.length - 1}
+        >
+          Next
+        </Button>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={() => void save()} disabled={frozen || saving}>
+            {saving ? "Saving…" : "Save"}
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => void run()} disabled={frozen || running}>
+            {running ? "Running…" : "Run"}
+          </Button>
+          <Button type="button" onClick={() => setConfirming(true)} disabled={frozen || running || confirming}>
+            Submit
+          </Button>
+        </div>
+      </footer>
+    </div>
+  )
+}

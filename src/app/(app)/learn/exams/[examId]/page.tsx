@@ -2,11 +2,13 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
 import { startExamAction } from "@/app/actions"
+import { CodingWorkspace } from "@/components/coding-workspace"
 import { ExamPlayer } from "@/components/exam-player"
 import { ActionForm, SubmitButton } from "@/components/forms"
 import { requireActor } from "@/server/auth"
 import { AppError } from "@/server/errors"
 import { getPlayer } from "@/server/services/attempts"
+import { loadProgrammingWorkspace } from "@/server/services/programming-workspace"
 
 export const metadata = { title: "Exam" }
 
@@ -27,6 +29,15 @@ async function Player({ params }: { params: Promise<{ examId: string }> }) {
   } catch (error) {
     if (error instanceof AppError && error.code === "NOT_FOUND") notFound()
     throw error
+  }
+  let workspace = null
+  try {
+    workspace = await loadProgrammingWorkspace(actor, examId)
+  } catch (error) {
+    if (!(error instanceof AppError && error.code === "NOT_FOUND")) throw error
+  }
+  if (workspace && (player.phase === "writing" || player.phase === "locked" || player.phase === "closed")) {
+    return <CodingWorkspace data={workspace} exitHref="/learn" />
   }
   return (
     <div className="space-y-5">

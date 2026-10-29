@@ -22,6 +22,7 @@ async function ControlProgramming() {
       audience="control"
       showSamples
       linkFor={(paper) => (paper.examId ? `/control/exams/${paper.examId}` : null)}
+      solveFor={(paper) => (paper.examId ? `/control/programming/solve/${paper.examId}` : null)}
     />
   )
 }

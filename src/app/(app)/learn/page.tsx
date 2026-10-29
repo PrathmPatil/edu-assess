@@ -4,6 +4,7 @@ import { StatusPill } from "@/components/status-pill"
 import { classLabel } from "@/lib/labels"
 import { requireActor } from "@/server/auth"
 import { listStudentExams } from "@/server/services/attempts"
+import { listStudentProgramming } from "@/server/services/programming-workspace"
 
 export const metadata = { title: "Assessments" }
 
@@ -17,7 +18,7 @@ export default function LearnPage() {
 
 async function LearnHome() {
   const actor = await requireActor(["STUDENT"])
-  const attempts = await listStudentExams(actor)
+  const [attempts, programming] = await Promise.all([listStudentExams(actor), listStudentProgramming(actor)])
   return (
     <div className="space-y-5">
       <div>
@@ -26,6 +27,23 @@ async function LearnHome() {
           You only see papers for your class. Results appear after the school publishes them.
         </p>
       </div>
+      {programming.length > 0 ? (
+        <section className="space-y-2">
+          <h2 className="font-heading text-xl">Programming Language</h2>
+          <ul className="space-y-2">
+            {programming.map((paper) => (
+              <li key={paper.examId}>
+                <Link href={`/learn/programming/${paper.examId}`} className="block rounded-xl border border-border bg-card p-4 hover:bg-accent">
+                  <p className="font-medium">{paper.title}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {paper.classLabel} · coding test · {paper.totalMarks} marks
+                  </p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {attempts.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border bg-card p-5 text-sm text-muted-foreground">
           No assessment is assigned to you yet.

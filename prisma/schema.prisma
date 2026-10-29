@@ -109,6 +109,7 @@ model Organization {
   practicalSubmissions PracticalSubmission[]
   deletionRequests   DeletionRequest[]
   requestLogs        RequestLog[]
+  programmingDrafts  ProgrammingDraft[]
 }
 
 model OrganizationSettings {
@@ -146,6 +147,7 @@ model User {
   deletionSubjects   DeletionRequest[]    @relation("DeletionStudent")
   deletionRequests   DeletionRequest[]    @relation("DeletionRequester")
   requestLogs        RequestLog[]
+  programmingDrafts  ProgrammingDraft[]
 }
 
 model RoleAssignment {
@@ -397,8 +399,28 @@ model Exam {
   items           ExamQuestion[]
   topics          ExamTopic[]
   attempts        ExamAttempt[]
+  programmingDrafts ProgrammingDraft[]
 
   @@index([organizationId, status])
+}
+
+model ProgrammingDraft {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String    @db.Uuid
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  examId         String    @db.Uuid
+  exam           Exam      @relation(fields: [examId], references: [id], onDelete: Cascade)
+  examQuestionId String    @db.Uuid
+  language       String    @default("python")
+  files          Json
+  submittedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([userId, examQuestionId])
+  @@index([organizationId, examId])
 }
 
 model ExamTopic {

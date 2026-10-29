@@ -70,7 +70,11 @@ export function linksFor(
         ...(flags.practicals ? [{ href: "/teach/practicals", label: "Practicals" }] : []),
       ]
     case "STUDENT":
-      return [{ href: "/learn", label: "Assessments" }, ...extras]
+      return [
+        { href: "/learn", label: "Assessments" },
+        { href: "/learn/programming", label: "Programming" },
+        ...extras,
+      ]
     case "PARENT":
       return flags.parent ? [{ href: "/family", label: "Results" }] : []
     case "INVIGILATOR":

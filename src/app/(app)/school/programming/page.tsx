@@ -21,6 +21,7 @@ async function SchoolProgramming() {
       desk={desk}
       audience="school"
       showSamples={actor.role !== "PRINCIPAL"}
+      solveFor={(paper) => (paper.examId ? `/school/programming/solve/${paper.examId}` : null)}
     />
   )
 }

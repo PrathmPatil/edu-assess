@@ -22,6 +22,7 @@ async function TeachProgramming() {
       audience="teach"
       showSamples
       linkFor={(paper) => (paper.assignedToYou && paper.examId ? `/teach/papers/${paper.examId}` : null)}
+      solveFor={(paper) => (paper.assignedToYou && paper.examId ? `/teach/programming/solve/${paper.examId}` : null)}
     />
   )
 }

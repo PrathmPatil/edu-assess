@@ -10,11 +10,13 @@ export function ProgrammingDeskView({
   audience,
   showSamples,
   linkFor,
+  solveFor,
 }: {
   desk: ProgrammingDesk
   audience: "school" | "teach" | "control"
   showSamples: boolean
   linkFor?: (paper: ProgrammingClassPaper) => string | null
+  solveFor?: (paper: ProgrammingClassPaper) => string | null
 }) {
   const alreadySet = desk.papers.every((paper) => paper.examId)
   return (
@@ -37,6 +39,7 @@ export function ProgrammingDeskView({
       <section className="grid gap-3 sm:grid-cols-2">
         {desk.papers.map((paper) => {
           const href = paper.examId ? linkFor?.(paper) ?? null : null
+          const solve = paper.examId ? solveFor?.(paper) ?? null : null
           const label = classLabel(paper.gradeLabel, paper.division)
           return (
             <article key={paper.gradeLabel} className="rounded-xl border border-border bg-card p-4">
@@ -52,11 +55,18 @@ export function ProgrammingDeskView({
                   ? `Assigned to ${paper.teachers.map((teacher) => teacher.name).join(", ")}.`
                   : "No teacher assigned yet."}
               </p>
-              {href ? (
-                <Link href={href} className="mt-3 inline-block text-sm text-primary">
-                  Open the {label} paper
-                </Link>
-              ) : null}
+              <div className="mt-3 flex flex-wrap gap-3">
+                {solve ? (
+                  <Link href={solve} className="text-sm text-primary">
+                    Open the coding test
+                  </Link>
+                ) : null}
+                {href ? (
+                  <Link href={href} className="text-sm text-primary">
+                    Open the {label} paper
+                  </Link>
+                ) : null}
+              </div>
             </article>
           )
         })}
