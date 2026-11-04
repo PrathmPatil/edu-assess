@@ -4,19 +4,11 @@ import { BackLink } from "@/components/back-link"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { CodeEditor } from "@/components/code-editor"
 import { useSittingGuard } from "@/components/sitting-guard"
 import { runCases } from "@/lib/code-runner"
 import { Check, ChevronDown, Send } from "lucide-react"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import {
   LANGUAGES,
   type CaseResult,
@@ -130,6 +122,8 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
   const [handedIn, setHandedIn] = useState<Set<string>>(
     () => new Set(data.drafts.filter((draft) => draft.handedIn).map((draft) => draft.examQuestionId)),
   )
+  const [languageOpen, setLanguageOpen] = useState(false)
+  const languageMenuRef = useRef<HTMLDivElement>(null)
   const [summary, setSummary] = useState<{ title: string; passed: number; total: number }[] | null>(null)
   const [remaining, setRemaining] = useState<number | null>(null)
 
@@ -163,6 +157,22 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
 
   const timeUp = data.mode !== "preview" && remaining !== null && remaining <= 0
   const frozen = locked || timeUp
+
+  useEffect(() => {
+    if (!languageOpen) return
+    function onPointerDown(event: MouseEvent) {
+      if (!languageMenuRef.current?.contains(event.target as Node)) setLanguageOpen(false)
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setLanguageOpen(false)
+    }
+    document.addEventListener("mousedown", onPointerDown)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown)
+      document.removeEventListener("keydown", onKey)
+    }
+  }, [languageOpen])
 
   const passedCount = useMemo(() => sampleResults.filter((item) => item.pass).length, [sampleResults])
 
@@ -527,35 +537,56 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
         <section className={`${panel === "code" ? "flex" : "hidden lg:flex"} min-h-0 min-w-0 flex-col`}>
           <div className="relative z-20 flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2">
             <span className="text-xs text-muted-foreground">Language</span>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                disabled={frozen}
-                className="inline-flex h-8 min-w-44 items-center justify-between gap-2 rounded-md border border-input bg-card px-2.5 text-sm"
+            <div className="relative" ref={languageMenuRef}>
+              <button
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded={languageOpen}
+                onClick={() => setLanguageOpen((open) => !open)}
+                className="inline-flex h-8 min-w-44 items-center justify-between gap-2 rounded-md border border-input bg-white px-2.5 text-sm"
               >
                 <span>{language.label}</span>
                 <ChevronDown className="size-4 text-muted-foreground" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="max-h-80 w-64">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>Runs in this browser</DropdownMenuLabel>
+              </button>
+              {languageOpen ? (
+                <div role="listbox" aria-label="Language" className="absolute left-0 top-full z-[90] mt-1 max-h-80 w-64 overflow-y-auto rounded-lg border border-[#e4e4e4] bg-white p-1 text-sm shadow-lg">
+                  <p className="px-2 py-1 text-xs text-[#8a8a8a]">Runs in this browser</p>
                   {LANGUAGES.filter((item) => item.runnable).map((item) => (
-                    <DropdownMenuItem key={item.id} onClick={() => updateLanguage(item.id)}>
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      aria-selected={slot.language === item.id}
+                      onClick={() => {
+                        updateLanguage(item.id)
+                        setLanguageOpen(false)
+                      }}
+                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-[#f4f8fb]"
+                    >
                       <span className="flex-1">{item.label}</span>
                       {slot.language === item.id ? <Check className="size-4" /> : null}
-                    </DropdownMenuItem>
+                    </button>
                   ))}
-                </DropdownMenuGroup>
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>Saved for the teacher</DropdownMenuLabel>
+                  <p className="px-2 py-1 text-xs text-[#8a8a8a]">Saved for the teacher</p>
                   {LANGUAGES.filter((item) => !item.runnable).map((item) => (
-                    <DropdownMenuItem key={item.id} onClick={() => updateLanguage(item.id)}>
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      aria-selected={slot.language === item.id}
+                      onClick={() => {
+                        updateLanguage(item.id)
+                        setLanguageOpen(false)
+                      }}
+                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-[#f4f8fb]"
+                    >
                       <span className="flex-1">{item.label}</span>
                       {slot.language === item.id ? <Check className="size-4" /> : null}
-                    </DropdownMenuItem>
+                    </button>
                   ))}
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                </div>
+              ) : null}
+            </div>
             <button
               type="button"
               className="ml-auto text-xs text-muted-foreground underline-offset-2 hover:underline"
