@@ -58,30 +58,19 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
   }, [policy, report])
 
   useEffect(() => {
-    if (!needsDevices) return
-    let cancelled = false
-    const open = async () => {
-      await allowDevices()
-      if (cancelled) {
-        streamRef.current?.getTracks().forEach((track) => track.stop())
-        streamRef.current = null
-      }
-    }
-    void open()
-    return () => {
-      cancelled = true
-      streamRef.current?.getTracks().forEach((track) => track.stop())
-      streamRef.current = null
-    }
-  }, [allowDevices, needsDevices])
-
-  useEffect(() => {
     const video = videoRef.current
     const stream = streamRef.current
     if (!video || !stream || !policy.requireCamera) return
     video.srcObject = stream
     void video.play().catch(() => undefined)
   }, [devicesReady, policy.requireCamera])
+
+  useEffect(() => {
+    return () => {
+      streamRef.current?.getTracks().forEach((track) => track.stop())
+      streamRef.current = null
+    }
+  }, [])
 
   useEffect(() => {
     if (!needsDevices || !devicesReady) return
@@ -145,7 +134,9 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
             {deviceError}
           </p>
         ) : (
-          <p className="text-sm text-muted-foreground">Waiting for the browser prompt.</p>
+          <p className="text-sm text-muted-foreground">
+            Press Allow. The browser then asks for {deviceLabel(policy)}. Nothing is uploaded.
+          </p>
         )}
         <Button type="button" className="h-10" onClick={() => void allowDevices()}>
           Allow {deviceLabel(policy)}
