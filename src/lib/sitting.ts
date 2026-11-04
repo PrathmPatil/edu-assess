@@ -47,11 +47,13 @@ export function sittingNotes(rules: SittingRules): { title: string; detail: stri
   }
   if (rules.requireCamera) {
     notes.push({
-      title: "Camera stays on",
-      detail: "Allow the camera in this browser. The picture stays on your screen and is not uploaded.",
+      title: "Camera records the sitting",
+      detail: rules.requireMicrophone
+        ? "Allow the camera and microphone before you start. After you start, the preview is hidden and the school records picture and sound while you write."
+        : "Allow the camera before you start. After you start, the preview is hidden and the school records the video while you write.",
     })
   }
-  if (rules.requireMicrophone) {
+  if (rules.requireMicrophone && !rules.requireCamera) {
     notes.push({
       title: "Microphone stays on",
       detail: "Allow the microphone in this browser. Audio is not recorded.",

@@ -46,12 +46,23 @@ async function Sitting() {
             </p>
             <ul className="mt-3 space-y-2 text-sm">
               {exam.students.map((student) => (
-                <li key={student.name}>
+                <li key={student.attemptId}>
                   <p>
                     {student.name} · {ATTEMPT_STATUS_LABEL[student.status] ?? student.status}
                   </p>
                   {student.notes.length > 0 ? (
                     <p className="text-muted-foreground">{student.notes.join(" · ")}</p>
+                  ) : null}
+                  {exam.rules.requireCamera && student.recordingBytes > 0 ? (
+                    <a
+                      href={`/api/exams/recording?attemptId=${student.attemptId}`}
+                      className="text-primary"
+                    >
+                      Watch camera recording
+                    </a>
+                  ) : null}
+                  {exam.rules.requireCamera && student.recordingBytes === 0 && student.status === "IN_PROGRESS" ? (
+                    <p className="text-muted-foreground">Camera recording has not arrived yet.</p>
                   ) : null}
                 </li>
               ))}

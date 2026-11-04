@@ -1,3 +1,4 @@
+import { readFile, rm } from "node:fs/promises"
 import { beforeEach, describe, expect, it } from "vitest"
 import type { Actor } from "@/server/actor"
 import { getDb } from "@/server/db"
@@ -18,6 +19,7 @@ import { approveExam, generatePaper, openExam, scheduleExam, submitForReview } f
 import { listLiveSittings } from "@/server/services/invigilation"
 import { activateSchool, createSchool } from "@/server/services/platform"
 import { createBankQuestion } from "@/server/services/questions"
+import { appendExamRecording, openExamRecording } from "@/server/services/recording"
 import { recordSittingSignal } from "@/server/services/sitting"
 
 async function platformActor(): Promise<Actor> {
@@ -234,7 +236,29 @@ describe("sitting access", () => {
     const started = await getDb().examAttempt.findFirstOrThrow({
       where: { examId: paper.examId, studentId: student.userId },
     })
+    await getDb().exam.update({
+      where: { id: paper.examId },
+      data: { requireCamera: true, requireMicrophone: true },
+    })
+    await expect(appendExamRecording(classmate, paper.examId, Buffer.from("nope"))).rejects.toMatchObject({
+      code: "VALIDATION",
+    })
+    const stored = await appendExamRecording(student, paper.examId, Buffer.from("webm-chunk"))
+    expect(stored).toEqual({ stored: true, bytes: Buffer.from("webm-chunk").length })
+    const withRecording = await listLiveSittings(invigilator)
+    const recorded = withRecording
+      .find((exam) => exam.id === paper.examId)
+      ?.students.find((person) => person.name === "Student")
+    expect(recorded?.recordingBytes).toBe(Buffer.from("webm-chunk").length)
+    const opened = await openExamRecording(controller, started.id)
+    expect(await readFile(opened.file)).toEqual(Buffer.from("webm-chunk"))
+    await expect(openExamRecording(student, started.id)).rejects.toMatchObject({ code: "FORBIDDEN" })
+    await rm(opened.file, { force: true })
+
     await submitAttempt(student, started.id)
+    await expect(appendExamRecording(student, paper.examId, Buffer.from("late"))).rejects.toMatchObject({
+      code: "VALIDATION",
+    })
     await expect(recordSittingSignal(student, paper.examId, "TAB_LEFT")).rejects.toMatchObject({
       code: "VALIDATION",
     })

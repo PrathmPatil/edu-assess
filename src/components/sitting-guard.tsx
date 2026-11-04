@@ -16,7 +16,6 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
   const [devicesReady, setDevicesReady] = useState(false)
   const [deviceError, setDeviceError] = useState("")
   const [tabWarning, setTabWarning] = useState("")
-  const videoRef = useRef<HTMLVideoElement | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const lastSignal = useRef<Record<string, number>>({})
 
@@ -43,7 +42,9 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: policy.requireCamera,
+        video: policy.requireCamera
+          ? { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 8 } }
+          : false,
         audio: policy.requireMicrophone,
       })
       streamRef.current?.getTracks().forEach((track) => track.stop())
@@ -58,12 +59,39 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
   }, [policy, report])
 
   useEffect(() => {
-    const video = videoRef.current
+    if (!needsDevices || !devicesReady || !policy.requireCamera) return
     const stream = streamRef.current
-    if (!video || !stream || !policy.requireCamera) return
-    video.srcObject = stream
-    void video.play().catch(() => undefined)
-  }, [devicesReady, policy.requireCamera])
+    if (!stream || typeof MediaRecorder === "undefined") return
+    const hasAudio = stream.getAudioTracks().length > 0
+    const mime = (hasAudio
+      ? ["video/webm;codecs=vp8,opus", "video/webm"]
+      : ["video/webm;codecs=vp8", "video/webm"]
+    ).find((type) => MediaRecorder.isTypeSupported(type))
+    const options: MediaRecorderOptions = { videoBitsPerSecond: 250_000 }
+    if (mime) options.mimeType = mime
+    if (hasAudio) options.audioBitsPerSecond = 32_000
+    let recorder: MediaRecorder
+    try {
+      recorder = new MediaRecorder(stream, options)
+    } catch {
+      return
+    }
+    recorder.ondataavailable = (event) => {
+      if (event.data.size === 0) return
+      const body = new FormData()
+      body.set("examId", examId)
+      body.set("chunk", event.data, "chunk.webm")
+      void fetch("/api/exams/recording", { method: "POST", body }).catch(() => undefined)
+    }
+    try {
+      recorder.start(4000)
+    } catch {
+      return
+    }
+    return () => {
+      if (recorder.state !== "inactive") recorder.stop()
+    }
+  }, [devicesReady, examId, needsDevices, policy.requireCamera])
 
   useEffect(() => {
     return () => {
@@ -126,8 +154,9 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
       <div className="max-w-md space-y-3 rounded-xl border border-border bg-card p-5">
         <h2 className="font-heading text-2xl">Allow {deviceLabel(policy)}</h2>
         <p className="text-sm leading-6 text-muted-foreground">
-          The examiner turned this on for the paper. The picture and sound stay in this browser. They are not uploaded.
-          The clock keeps running.
+          {policy.requireCamera
+            ? "The examiner turned this on for the paper. After you allow it, the camera records while you write. The preview stays off this screen, and the school can watch the recording. The clock keeps running."
+            : "The examiner turned this on for the paper. The microphone stays in this browser. Audio is not uploaded. The clock keeps running."}
         </p>
         {deviceError ? (
           <p role="alert" className="text-sm text-destructive">
@@ -135,7 +164,9 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">
-            Press Allow. The browser then asks for {deviceLabel(policy)}. Nothing is uploaded.
+            {policy.requireCamera
+              ? `Press Allow. The browser then asks for ${deviceLabel(policy)}. Recording starts when the camera is on.`
+              : `Press Allow. The browser then asks for ${deviceLabel(policy)}. Nothing is uploaded.`}
           </p>
         )}
         <Button type="button" className="h-10" onClick={() => void allowDevices()}>
@@ -144,18 +175,6 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
       </div>
     </div>
   ) : null
-
-  const preview =
-    needsDevices && devicesReady && policy.requireCamera ? (
-      <video
-        ref={videoRef}
-        muted
-        playsInline
-        autoPlay
-        aria-label="Your camera preview"
-        className="fixed right-3 bottom-3 z-[70] h-24 w-32 rounded-lg border border-border bg-black object-cover"
-      />
-    ) : null
 
   return {
     handlers: {
@@ -171,7 +190,7 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
     tabWarning,
     dismissTab: () => setTabWarning(""),
     cover,
-    preview,
+    preview: null,
     microphoneOn: needsDevices && devicesReady && policy.requireMicrophone,
   }
 }

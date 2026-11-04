@@ -158,7 +158,11 @@ export function ExamPlayer({
         <p className="text-sm text-muted-foreground">{guard.titles.join(" · ")}</p>
       ) : null}
       {guard.microphoneOn ? (
-        <p className="text-sm text-primary">Microphone is on. Audio is not recorded.</p>
+        <p className="text-sm text-primary">
+          {sitting.requireCamera
+            ? "Microphone is on and included in the camera recording."
+            : "Microphone is on. Audio is not recorded."}
+        </p>
       ) : null}
       <div className="sticky top-16 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
         <div>

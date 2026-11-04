@@ -132,17 +132,26 @@ export function ExamStart({
             Allow {deviceLabel(rules)}
           </Button>
           {rules.requireCamera && ready ? (
-            <video
-              ref={videoRef}
-              muted
-              playsInline
-              autoPlay
-              aria-label="Your camera preview"
-              className="h-32 w-44 rounded-lg border border-border bg-black object-cover"
-            />
+            <div className="space-y-2">
+              <video
+                ref={videoRef}
+                muted
+                playsInline
+                autoPlay
+                aria-label="Your camera preview"
+                className="h-32 w-44 rounded-lg border border-border bg-black object-cover"
+              />
+              <p className="max-w-md text-sm text-muted-foreground">
+                This check is only before you start. During the exam the preview is hidden and the video is recorded.
+              </p>
+            </div>
           ) : null}
           {ready && rules.requireMicrophone ? (
-            <p className="text-sm text-primary">Microphone is on. Audio is not recorded.</p>
+            <p className="text-sm text-primary">
+              {rules.requireCamera
+                ? "Microphone is on. It is included in the recording after you start."
+                : "Microphone is on. Audio is not recorded."}
+            </p>
           ) : null}
           {deviceError ? (
             <p role="alert" className="text-sm text-destructive">

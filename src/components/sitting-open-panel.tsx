@@ -15,12 +15,12 @@ const OPTIONS: { key: keyof SittingRules; title: string; detail: string }[] = [
   {
     key: "requireCamera",
     title: "Require the camera",
-    detail: "The camera stays on in the browser. The video is not uploaded.",
+    detail: "After the exam starts, the preview is hidden and the school records the video.",
   },
   {
     key: "requireMicrophone",
     title: "Require the microphone",
-    detail: "The microphone stays on in the browser. Audio is not recorded.",
+    detail: "With the camera on, the microphone is included in that recording. On its own, audio is not stored.",
   },
   {
     key: "restrictTabChange",

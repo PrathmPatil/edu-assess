@@ -111,6 +111,7 @@ model Organization {
   requestLogs        RequestLog[]
   programmingDrafts  ProgrammingDraft[]
   sittingSignals     SittingSignal[]
+  examRecordings     ExamRecording[]
   classProjects      ClassProject[]
 }
 
@@ -455,6 +456,7 @@ model Exam {
   attempts        ExamAttempt[]
   programmingDrafts ProgrammingDraft[]
   sittingSignals  SittingSignal[]
+  examRecordings  ExamRecording[]
 
   @@index([organizationId, status])
 }
@@ -535,9 +537,25 @@ model ExamAttempt {
   answers        AttemptAnswer[]
   grades         GradeEntry[]
   sittingSignals SittingSignal[]
+  recording      ExamRecording?
 
   @@unique([examId, studentId])
   @@index([organizationId, studentId])
+}
+
+model ExamRecording {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  examId         String       @db.Uuid
+  exam           Exam         @relation(fields: [examId], references: [id], onDelete: Cascade)
+  attemptId      String       @unique @db.Uuid
+  attempt        ExamAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  bytes          Int          @default(0)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId, examId])
 }
 
 model SittingSignal {

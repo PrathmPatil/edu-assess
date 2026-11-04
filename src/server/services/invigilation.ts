@@ -16,12 +16,19 @@ export async function listLiveSittings(actor: Actor) {
     },
     orderBy: { openedAt: "desc" },
   })
+  const examIds = exams.map((exam) => exam.id)
   const signals = exams.length
     ? await getDb().sittingSignal.findMany({
-        where: { organizationId, examId: { in: exams.map((exam) => exam.id) } },
+        where: { organizationId, examId: { in: examIds } },
         orderBy: { createdAt: "asc" },
       })
     : []
+  const recordings = exams.length
+    ? await getDb().examRecording.findMany({
+        where: { organizationId, examId: { in: examIds } },
+      })
+    : []
+  const recordedBytes = new Map(recordings.map((recording) => [recording.attemptId, recording.bytes]))
   return exams.map((exam) => {
     const rules = sittingFromRecord(exam)
     return {
@@ -33,8 +40,10 @@ export async function listLiveSittings(actor: Actor) {
       rules,
       students: exam.attempts
         .map((attempt) => ({
+          attemptId: attempt.id,
           name: attempt.student.name,
           status: attempt.status,
+          recordingBytes: recordedBytes.get(attempt.id) ?? 0,
           notes: signalNotes(
             rules,
             signals.filter((signal) => signal.attemptId === attempt.id).map((signal) => signal.kind),
