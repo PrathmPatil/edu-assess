@@ -30,6 +30,7 @@ export async function POST(request: Request) {
       examQuestionId: typeof body.examQuestionId === "string" ? body.examQuestionId : "",
       language: typeof body.language === "string" ? body.language : "",
       files: body.files,
+      handIn: body.handIn === true,
     })
     await recordAccess({
       action: "programming.save",

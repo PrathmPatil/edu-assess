@@ -233,6 +233,7 @@ export type CodingDraft = {
   examQuestionId: string
   language: LanguageId
   files: Record<LanguageId, string>
+  handedIn: boolean
 }
 
 export type CodingWorkspaceData = {

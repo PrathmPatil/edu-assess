@@ -473,6 +473,7 @@ model ProgrammingDraft {
   language       String    @default("python")
   files          Json
   submittedAt    DateTime?
+  handedInAt     DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

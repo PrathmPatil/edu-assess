@@ -171,6 +171,19 @@ describe("coding workspace", () => {
     })
     const saved = await loadProgrammingWorkspace(student, examId)
     expect(saved.drafts[0]?.files.python).toContain("return 'Even'")
+    expect(saved.drafts[0]?.handedIn).toBe(false)
+    expect(saved.locked).toBe(false)
+
+    await saveProgrammingDraft(student, {
+      examId,
+      examQuestionId: workspace.questions[0]!.examQuestionId,
+      language: "python",
+      files: { python: "def even_or_odd(n):\n    return 'Even'\n", javascript: "", java: "", cpp: "" },
+      handIn: true,
+    })
+    const handed = await loadProgrammingWorkspace(student, examId)
+    expect(handed.drafts[0]?.handedIn).toBe(true)
+    expect(handed.locked).toBe(false)
 
     await submitProgrammingPaper(student, {
       examId,

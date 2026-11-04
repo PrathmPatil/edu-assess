@@ -202,6 +202,7 @@ export async function loadProgrammingWorkspace(actor: Actor, examId: string): Pr
       examQuestionId: draft.examQuestionId,
       language: isLanguageId(draft.language) ? draft.language : "python",
       files: cleanFiles(draft.files),
+      handedIn: Boolean(draft.handedInAt),
     })),
     sitting: access.mode === "exam" ? sittingFromRecord(exam) : null,
   }
@@ -209,7 +210,7 @@ export async function loadProgrammingWorkspace(actor: Actor, examId: string): Pr
 
 export async function saveProgrammingDraft(
   actor: Actor,
-  input: { examId: string; examQuestionId: string; language: string; files: unknown },
+  input: { examId: string; examQuestionId: string; language: string; files: unknown; handIn?: boolean },
 ) {
   const workspace = await loadProgrammingWorkspace(actor, input.examId)
   if (workspace.locked) throw new AppError("VALIDATION", "This paper has been submitted.")
@@ -222,6 +223,14 @@ export async function saveProgrammingDraft(
   }
   const files = cleanFiles(input.files)
   const organizationId = requireOrg(actor)
+  const previous = await getDb().programmingDraft.findUnique({
+    where: { userId_examQuestionId: { userId: actor.userId, examQuestionId: question.examQuestionId } },
+  })
+  const unchanged =
+    previous !== null &&
+    previous.language === input.language &&
+    JSON.stringify(cleanFiles(previous.files)) === JSON.stringify(files)
+  const handedInAt = input.handIn ? new Date() : unchanged ? (previous?.handedInAt ?? null) : null
   await getDb().programmingDraft.upsert({
     where: { userId_examQuestionId: { userId: actor.userId, examQuestionId: question.examQuestionId } },
     create: {
@@ -231,8 +240,9 @@ export async function saveProgrammingDraft(
       examQuestionId: question.examQuestionId,
       language: input.language,
       files,
+      handedInAt,
     },
-    update: { language: input.language, files },
+    update: { language: input.language, files, handedInAt },
   })
   if (workspace.mode === "exam" && workspace.attemptId) {
     await saveAnswer(actor, {

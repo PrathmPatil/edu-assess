@@ -7,6 +7,7 @@ import { CodeEditor } from "@/components/code-editor"
 import { useSittingGuard } from "@/components/sitting-guard"
 import { Button } from "@/components/ui/button"
 import { runCases } from "@/lib/code-runner"
+import { Check, Send } from "lucide-react"
 import {
   LANGUAGES,
   type CaseResult,
@@ -30,6 +31,26 @@ function filesFor(question: CodingQuestion, saved?: { language: LanguageId; file
     }
   }
   return { language: saved?.language ?? "python", files }
+}
+
+type QuestionStatus = "unchecked" | "checked" | "submitted"
+
+const STATUS_ROW: Record<QuestionStatus, string> = {
+  unchecked: "bg-stone-100 text-stone-800",
+  checked: "bg-sky-100 text-sky-950",
+  submitted: "bg-emerald-100 text-emerald-950",
+}
+
+const STATUS_DOT: Record<QuestionStatus, string> = {
+  unchecked: "bg-stone-400",
+  checked: "bg-sky-600",
+  submitted: "bg-emerald-600",
+}
+
+const STATUS_LABEL: Record<QuestionStatus, string> = {
+  unchecked: "Unchecked",
+  checked: "Checked",
+  submitted: "Submitted",
 }
 
 function clockLabel(seconds: number) {
@@ -57,6 +78,9 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
   const [savedAt, setSavedAt] = useState("")
   const [confirming, setConfirming] = useState(false)
   const [locked, setLocked] = useState(data.locked)
+  const [handedIn, setHandedIn] = useState<Set<string>>(
+    () => new Set(data.drafts.filter((draft) => draft.handedIn).map((draft) => draft.examQuestionId)),
+  )
   const [summary, setSummary] = useState<{ title: string; passed: number; total: number }[] | null>(null)
   const [remaining, setRemaining] = useState<number | null>(null)
 
@@ -93,12 +117,31 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
 
   const passedCount = useMemo(() => sampleResults.filter((item) => item.pass).length, [sampleResults])
 
+  function questionStatus(examQuestionId: string): QuestionStatus {
+    if (handedIn.has(examQuestionId)) return "submitted"
+    if (results[examQuestionId]) return "checked"
+    return "unchecked"
+  }
+
   function updateSource(value: string) {
+    if (!question || value === source) return
     setSlots((current) =>
       current.map((item, itemIndex) =>
         itemIndex === index ? { ...item, files: { ...item.files, [item.language]: value } } : item,
       ),
     )
+    setResults((current) => {
+      if (!current[question.examQuestionId]) return current
+      const next = { ...current }
+      delete next[question.examQuestionId]
+      return next
+    })
+    setHandedIn((current) => {
+      if (!current.has(question.examQuestionId)) return current
+      const next = new Set(current)
+      next.delete(question.examQuestionId)
+      return next
+    })
   }
 
   function updateLanguage(languageId: LanguageId) {
@@ -144,6 +187,40 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
       return false
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function submitQuestion() {
+    if (!question || !slot || frozen || handedIn.has(question.examQuestionId)) return
+    setRunning(true)
+    setError("")
+    try {
+      if (language.runnable) {
+        const outcome = await runCases(slot.language, source, question, question.cases)
+        setResults((current) => ({ ...current, [question.examQuestionId]: outcome }))
+      }
+      const response = await fetch("/api/programming/draft", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          examId: data.examId,
+          examQuestionId: question.examQuestionId,
+          language: slot.language,
+          files: slot.files,
+          handIn: true,
+        }),
+      })
+      const body = (await response.json().catch(() => null)) as { error?: string } | null
+      if (!response.ok) {
+        setError(body?.error || "That question was not submitted.")
+        return
+      }
+      setHandedIn((current) => new Set(current).add(question.examQuestionId))
+      setNotice(`Question ${question.number} is submitted. Hand in the paper when the list is ready.`)
+    } catch {
+      setError("The server did not receive that question.")
+    } finally {
+      setRunning(false)
     }
   }
 
@@ -263,9 +340,15 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
             {data.classLabel} · Question {question.number} of {data.questions.length} · {data.totalMarks} marks
           </p>
         </div>
-        <p className="ml-auto shrink-0 font-mono text-sm tabular-nums">
-          {remaining === null ? `${data.durationMinutes} min` : clockLabel(remaining)}
-        </p>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <Button type="button" className="h-8" onClick={() => setConfirming(true)} disabled={frozen || running || confirming}>
+            <Send />
+            {data.mode === "preview" ? "Check paper" : "Hand in paper"}
+          </Button>
+          <p className="font-mono text-sm tabular-nums">
+            {remaining === null ? `${data.durationMinutes} min` : clockLabel(remaining)}
+          </p>
+        </div>
       </header>
 
       {data.mode === "preview" ? (
@@ -309,7 +392,8 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
               setCustomOutput("")
               setIndex(itemIndex)
             }}
-            className={`shrink-0 rounded-md px-2 py-1 font-mono text-xs ${itemIndex === index ? "bg-primary text-primary-foreground" : "bg-muted"}`}
+            title={STATUS_LABEL[questionStatus(item.examQuestionId)]}
+            className={`shrink-0 rounded-md px-2 py-1 font-mono text-xs ${STATUS_ROW[questionStatus(item.examQuestionId)]} ${itemIndex === index ? "ring-2 ring-foreground" : ""}`}
           >
             Q{item.number}
           </button>
@@ -324,31 +408,36 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
         </button>
       </div>
 
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[11rem_minmax(0,1fr)_minmax(0,1.05fr)]">
+      <div className="grid min-h-0 flex-1 lg:grid-cols-[12.5rem_minmax(0,1fr)_minmax(0,1.05fr)]">
         <aside className="hidden overflow-y-auto border-r border-border p-2 lg:block">
           <p className="px-2 pb-2 text-xs font-medium text-muted-foreground">Questions</p>
+          <ul className="mb-2 space-y-1 px-2 text-[11px] text-muted-foreground">
+            {(["unchecked", "checked", "submitted"] as const).map((status) => (
+              <li key={status} className="flex items-center gap-2">
+                <span className={`size-2 rounded-full ${STATUS_DOT[status]}`} />
+                {STATUS_LABEL[status]}
+              </li>
+            ))}
+          </ul>
           <ol className="space-y-1">
             {data.questions.map((item, itemIndex) => {
-              const outcome = results[item.examQuestionId]
-              const publicCases = outcome?.filter((row) => !row.hidden) ?? []
-              const state = !outcome
-                ? "text-muted-foreground"
-                : publicCases.every((row) => row.pass)
-                  ? "text-emerald-700"
-                  : "text-destructive"
+              const status = questionStatus(item.examQuestionId)
               return (
                 <li key={item.examQuestionId}>
                   <button
                     type="button"
+                    title={STATUS_LABEL[status]}
+                    aria-label={`Question ${item.number}, ${STATUS_LABEL[status]}`}
                     onClick={() => {
                       setCustom("")
                       setCustomOutput("")
                       setIndex(itemIndex)
                     }}
-                    className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-sm ${itemIndex === index ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+                    className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm ${STATUS_ROW[status]} ${itemIndex === index ? "ring-2 ring-foreground" : ""}`}
                   >
+                    <span className={`size-2 shrink-0 rounded-full ${STATUS_DOT[status]}`} />
                     <span className="truncate">Q{item.number}</span>
-                    <span className={`text-xs ${itemIndex === index ? "" : state}`}>{item.marks}</span>
+                    <span className="ml-auto text-xs tabular-nums">{item.marks}</span>
                   </button>
                 </li>
               )
@@ -387,7 +476,7 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
             ))}
           </div>
           <p className="mt-4 text-sm text-muted-foreground">
-            Run checks the sample cases. Submit also checks {hiddenCount} hidden {hiddenCount === 1 ? "case" : "cases"}. Return the value from the function. The server does not run the program.
+            Run checks the sample cases. Submit question also checks {hiddenCount} hidden {hiddenCount === 1 ? "case" : "cases"}. Hand in paper sends the whole paper. Return the value from the function. The server does not run the program.
           </p>
         </section>
 
@@ -477,7 +566,7 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-background/80 p-4" role="dialog" aria-modal="true" aria-labelledby="submit-title">
           <div className="w-full max-w-md space-y-3 rounded-xl border border-border bg-card p-5">
             <h2 id="submit-title" className="font-heading text-2xl">
-              {data.mode === "preview" ? "Check every question?" : "Submit this paper?"}
+              {data.mode === "preview" ? "Check every question?" : "Hand in this paper?"}
             </h2>
             <p className="text-sm leading-6 text-muted-foreground">
               {data.mode === "preview"
@@ -496,7 +585,7 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
                 Go back
               </Button>
               <Button type="button" onClick={() => void finish()} disabled={running}>
-                {running ? "Submitting…" : data.mode === "preview" ? "Check all" : "Submit paper"}
+                {running ? "Sending…" : data.mode === "preview" ? "Check paper" : "Hand in paper"}
               </Button>
             </div>
           </div>
@@ -535,8 +624,14 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
           <Button type="button" variant="secondary" onClick={() => void run()} disabled={frozen || running}>
             {running ? "Running…" : "Run"}
           </Button>
-          <Button type="button" onClick={() => setConfirming(true)} disabled={frozen || running || confirming}>
-            Submit
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void submitQuestion()}
+            disabled={frozen || running || handedIn.has(question.examQuestionId)}
+          >
+            <Check />
+            {handedIn.has(question.examQuestionId) ? "Submitted" : "Submit question"}
           </Button>
         </div>
       </footer>
