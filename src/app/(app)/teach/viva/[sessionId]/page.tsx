@@ -1,5 +1,5 @@
-import Link from "next/link"
 import { Suspense } from "react"
+import { BackLink } from "@/components/back-link"
 import { approveVivaAction } from "@/app/actions"
 import { ActionForm, Field, SubmitButton } from "@/components/forms"
 import { Input } from "@/components/ui/input"
@@ -24,9 +24,7 @@ async function Review({ params }: { params: Promise<{ sessionId: string }> }) {
   const session = await orNotFound(() => getVivaReview(actor, sessionId))
   return (
     <div className="space-y-5">
-      <Link href="/teach/viva" className="text-sm text-primary">
-        All vivas
-      </Link>
+      <BackLink href="/teach/viva">Back to vivas</BackLink>
       <header>
         <h1 className="font-heading text-3xl">{session.template.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">

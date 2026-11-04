@@ -1,5 +1,5 @@
 import { Suspense } from "react"
-import Link from "next/link"
+import { BackLink } from "@/components/back-link"
 import { notFound } from "next/navigation"
 import { PrintButton } from "@/components/print-button"
 import { formatWhen } from "@/lib/format"
@@ -49,9 +49,7 @@ async function Sheet({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3 print:hidden">
-        <Link href={`${backBase}/${id}`} className="text-sm text-primary">
-          Back to the paper
-        </Link>
+        <BackLink href={`${backBase}/${id}`}>Back to the paper</BackLink>
         <PrintButton />
       </div>
       <header>

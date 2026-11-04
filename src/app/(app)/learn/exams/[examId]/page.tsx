@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
+import { BackLink } from "@/components/back-link"
 import { CodingWorkspace } from "@/components/coding-workspace"
 import { ExamPlayer } from "@/components/exam-player"
 import { ExamStart } from "@/components/exam-start"
@@ -40,6 +41,7 @@ async function Player({ params }: { params: Promise<{ examId: string }> }) {
   }
   return (
     <div className="space-y-5">
+      <BackLink href="/learn">Back to assessments</BackLink>
       {player.examStatus === "PUBLISHED" ? (
         <Link href={`/learn/results/${player.examId}`} className="text-sm text-primary">
           View the released result

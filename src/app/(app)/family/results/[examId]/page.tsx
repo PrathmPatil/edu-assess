@@ -1,5 +1,5 @@
-import Link from "next/link"
 import { Suspense } from "react"
+import { BackLink } from "@/components/back-link"
 import { orNotFound } from "@/lib/load"
 import { requireActor } from "@/server/auth"
 import { getResult } from "@/server/services/attempts"
@@ -33,9 +33,7 @@ async function Result({
   const result = await orNotFound(() => getResult(actor, examId, student))
   return (
     <div className="space-y-4">
-      <Link href="/family" className="text-sm text-primary">
-        All results
-      </Link>
+      <BackLink href="/family">Back to results</BackLink>
       <header>
         <h1 className="font-heading text-3xl">{result.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">

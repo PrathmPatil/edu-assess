@@ -1,5 +1,5 @@
-import Link from "next/link"
 import { Suspense } from "react"
+import { BackLink } from "@/components/back-link"
 import { PersonForm } from "@/components/person-form"
 import { classLabel } from "@/lib/labels"
 import { requireActor } from "@/server/auth"
@@ -21,9 +21,7 @@ async function NewPerson() {
   return (
     <div className="space-y-5">
       <div>
-        <Link href="/school/people" className="text-sm text-primary">
-          Back to people
-        </Link>
+        <BackLink href="/school/people">Back to people</BackLink>
         <h1 className="mt-2 font-heading text-3xl">Add a person</h1>
       </div>
       {workspace.canManagePeople ? (

@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import { BackLink } from "@/components/back-link"
 import { useEffect, useMemo, useState } from "react"
 import { CodeEditor } from "@/components/code-editor"
 import { useSittingGuard } from "@/components/sitting-guard"
@@ -240,9 +240,9 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
       {guard.cover}
       {guard.preview}
       <header className="flex items-center gap-3 border-b border-border px-3 py-2">
-        <Link href={exitHref} className="shrink-0 text-sm text-primary">
-          Exit
-        </Link>
+        <BackLink href={exitHref} className="h-8 shrink-0">
+          Back
+        </BackLink>
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{data.title}</p>
           <p className="truncate text-xs text-muted-foreground">

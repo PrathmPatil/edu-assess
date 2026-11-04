@@ -1,5 +1,6 @@
 import { Suspense } from "react"
 import Link from "next/link"
+import { BackLink } from "@/components/back-link"
 import {
   approveAction,
   cancelExamAction,
@@ -40,6 +41,7 @@ async function ControlExam({ params }: { params: Promise<{ id: string }> }) {
   const summary = exams.find((item) => item.id === exam.id)
   return (
     <div className="space-y-6">
+      <BackLink href="/control">Back to the exam board</BackLink>
       <div className="print:hidden">
         <ExamActions
           status={exam.status}

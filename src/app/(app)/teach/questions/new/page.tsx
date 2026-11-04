@@ -1,5 +1,5 @@
-import Link from "next/link"
 import { Suspense } from "react"
+import { BackLink } from "@/components/back-link"
 import { QuestionForm } from "@/components/question-form"
 import { requireActor } from "@/server/auth"
 import { roleHas } from "@/server/permissions"
@@ -28,9 +28,7 @@ async function NewQuestion() {
   return (
     <div className="space-y-5">
       <div>
-        <Link href="/teach/questions" className="text-sm text-primary">
-          Back to the bank
-        </Link>
+        <BackLink href="/teach/questions">Back to the bank</BackLink>
         <h1 className="mt-2 font-heading text-3xl">New question</h1>
       </div>
       {roleHas(actor.role, "question.create") && subjects.length > 0 ? (

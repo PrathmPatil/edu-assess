@@ -1,6 +1,6 @@
-import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
+import { BackLink } from "@/components/back-link"
 import { formatWhen } from "@/lib/format"
 import { requireActor } from "@/server/auth"
 import { AppError } from "@/server/errors"
@@ -36,18 +36,16 @@ async function Result({ params }: { params: Promise<{ examId: string }> }) {
         <p className="mt-2 text-sm text-muted-foreground">
           Your script is saved. The school releases marks only after every submitted paper has a confirmed mark.
         </p>
-        <Link href="/learn" className="mt-4 inline-block text-sm text-primary">
+        <BackLink href="/learn" className="mt-4">
           Back to assessments
-        </Link>
+        </BackLink>
       </div>
     )
   }
   return (
     <div className="space-y-5">
       <div>
-        <Link href="/learn" className="text-sm text-primary">
-          Back to assessments
-        </Link>
+        <BackLink href="/learn">Back to assessments</BackLink>
         <h1 className="mt-2 font-heading text-3xl">{result.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {result.subjectName} · {result.classLabel}

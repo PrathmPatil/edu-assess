@@ -1,5 +1,5 @@
-import Link from "next/link"
 import { Suspense } from "react"
+import { BackLink } from "@/components/back-link"
 import { PaperForm } from "@/components/paper-form"
 import { classLabel } from "@/lib/labels"
 import { requireActor } from "@/server/auth"
@@ -24,9 +24,7 @@ async function NewPaper() {
   return (
     <div className="space-y-5">
       <div>
-        <Link href="/teach" className="text-sm text-primary">
-          Back to today
-        </Link>
+        <BackLink href="/teach">Back to today</BackLink>
         <h1 className="mt-2 font-heading text-3xl">New paper</h1>
         <p className="mt-1 max-w-xl text-sm text-muted-foreground">
           The draft is yours to edit. It is not an exam until the examination controller approves it.

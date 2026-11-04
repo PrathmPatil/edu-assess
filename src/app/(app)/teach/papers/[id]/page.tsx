@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
+import { BackLink } from "@/components/back-link"
 import { PaperSheet } from "@/components/paper-sheet"
 import { requireActor } from "@/server/auth"
 import { AppError } from "@/server/errors"
@@ -29,10 +30,18 @@ async function Paper({ params }: { params: Promise<{ id: string }> }) {
   }
   if (blocked || !exam) {
     return (
-      <p className="max-w-lg text-sm text-muted-foreground">
-        You can mark scripts for this class. The paper and its answer key stay with the subject teacher and the examination controller.
-      </p>
+      <div className="space-y-4">
+        <BackLink href="/teach">Back to today</BackLink>
+        <p className="max-w-lg text-sm text-muted-foreground">
+          You can mark scripts for this class. The paper and its answer key stay with the subject teacher and the examination controller.
+        </p>
+      </div>
     )
   }
-  return <PaperSheet exam={exam} author={actor.role === "TEACHER"} sheetHref={`/teach/papers/${exam.id}/print`} resultsHref={exam.status === "PUBLISHED" ? `/teach/papers/${exam.id}/results` : undefined} />
+  return (
+    <div className="space-y-4">
+      <BackLink href="/teach">Back to today</BackLink>
+      <PaperSheet exam={exam} author={actor.role === "TEACHER"} sheetHref={`/teach/papers/${exam.id}/print`} resultsHref={exam.status === "PUBLISHED" ? `/teach/papers/${exam.id}/results` : undefined} />
+    </div>
+  )
 }

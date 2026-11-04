@@ -1,5 +1,5 @@
-import Link from "next/link"
 import { Suspense } from "react"
+import { BackLink } from "@/components/back-link"
 import { submitPracticalAction } from "@/app/actions"
 import { ActionForm, Field, SubmitButton } from "@/components/forms"
 import { Textarea } from "@/components/ui/textarea"
@@ -23,9 +23,7 @@ async function Task({ params }: { params: Promise<{ taskId: string }> }) {
   const { task, submission } = await orNotFound(() => getStudentPractical(actor, taskId))
   return (
     <div className="space-y-5">
-      <Link href="/learn/practicals" className="text-sm text-primary">
-        All practicals
-      </Link>
+      <BackLink href="/learn/practicals">Back to practicals</BackLink>
       <header>
         <h1 className="font-heading text-3xl">{task.title}</h1>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">{task.brief}</p>

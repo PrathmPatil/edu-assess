@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
+import { BackLink } from "@/components/back-link"
 import { ProjectBoard } from "@/components/project-board"
 import { requireActor } from "@/server/auth"
 import { AppError } from "@/server/errors"
@@ -32,5 +33,10 @@ async function Project({ params }: { params: Promise<{ projectId: string }> }) {
     if (error instanceof AppError && (error.code === "NOT_FOUND" || error.code === "FORBIDDEN")) notFound()
     throw error
   }
-  return <ProjectBoard {...project} />
+  return (
+    <div className="space-y-4">
+      <BackLink href="/projects">Back to projects</BackLink>
+      <ProjectBoard {...project} />
+    </div>
+  )
 }

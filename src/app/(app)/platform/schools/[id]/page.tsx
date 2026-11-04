@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
+import { BackLink } from "@/components/back-link"
 import { activateSchoolAction, archiveSchoolAction, suspendSchoolAction } from "@/app/actions"
 import { ActionForm, SubmitButton } from "@/components/forms"
 import { StatusPill } from "@/components/status-pill"
@@ -30,6 +31,7 @@ async function SchoolDetail({ params }: { params: Promise<{ id: string }> }) {
   }
   return (
       <div className="space-y-6">
+        <BackLink href="/platform">Back to schools</BackLink>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="font-heading text-3xl">{school.name}</h1>

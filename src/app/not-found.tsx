@@ -1,15 +1,13 @@
-import Link from "next/link"
+import { BackLink } from "@/components/back-link"
 
 export default function NotFound() {
   return (
-    <main className="mx-auto max-w-lg px-4 py-20">
+    <main className="mx-auto flex max-w-lg flex-col items-start gap-4 px-4 py-20">
       <h1 className="font-heading text-3xl">That page is not in this workspace</h1>
-      <p className="mt-3 text-muted-foreground">
+      <p className="text-muted-foreground">
         The record may belong to another school, or the address is wrong.
       </p>
-      <Link href="/" className="mt-4 inline-block text-sm text-primary underline">
-        Back to Pariksha
-      </Link>
+      <BackLink href="/">Back to Pariksha</BackLink>
     </main>
   )
 }

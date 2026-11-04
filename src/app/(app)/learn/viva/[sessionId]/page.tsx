@@ -1,5 +1,5 @@
-import Link from "next/link"
 import { Suspense } from "react"
+import { BackLink } from "@/components/back-link"
 import { saveVivaAction, submitVivaAction } from "@/app/actions"
 import { ActionForm, Field, SubmitButton } from "@/components/forms"
 import { Textarea } from "@/components/ui/textarea"
@@ -24,9 +24,7 @@ async function Session({ params }: { params: Promise<{ sessionId: string }> }) {
   const locked = session.status === "SUBMITTED" || session.status === "APPROVED"
   return (
     <div className="space-y-5">
-      <Link href="/learn/viva" className="text-sm text-primary">
-        Your vivas
-      </Link>
+      <BackLink href="/learn/viva">Back to vivas</BackLink>
       <header>
         <h1 className="font-heading text-3xl">{session.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">

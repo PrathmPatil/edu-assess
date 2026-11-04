@@ -1,5 +1,5 @@
-import Link from "next/link"
 import { notFound } from "next/navigation"
+import { BackLink } from "@/components/back-link"
 import { reviewGradeAction } from "@/app/actions"
 import { ActionForm, Field, SubmitButton } from "@/components/forms"
 import { StatusPill } from "@/components/status-pill"
@@ -42,9 +42,7 @@ export async function GradeReview({
   return (
     <div className="space-y-5">
       <div>
-        <Link href={backHref} className="text-sm text-primary">
-          Back to marking
-        </Link>
+        <BackLink href={backHref}>Back to marking</BackLink>
         <h1 className="mt-2 font-heading text-3xl">{attempt.student.name}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {attempt.exam.title} · {attempt.exam.subject.name} · Class {attempt.exam.classSection.gradeLabel}{" "}
