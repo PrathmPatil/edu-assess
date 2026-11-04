@@ -3,8 +3,17 @@ import type { SittingRules } from "@/lib/sitting"
 export const LANGUAGES = [
   { id: "python", label: "Python 3", runnable: true },
   { id: "javascript", label: "JavaScript", runnable: true },
+  { id: "typescript", label: "TypeScript", runnable: false },
   { id: "java", label: "Java", runnable: false },
+  { id: "c", label: "C", runnable: false },
   { id: "cpp", label: "C++", runnable: false },
+  { id: "csharp", label: "C#", runnable: false },
+  { id: "go", label: "Go", runnable: false },
+  { id: "php", label: "PHP", runnable: false },
+  { id: "ruby", label: "Ruby", runnable: false },
+  { id: "kotlin", label: "Kotlin", runnable: false },
+  { id: "swift", label: "Swift", runnable: false },
+  { id: "rust", label: "Rust", runnable: false },
 ] as const
 
 export type LanguageId = (typeof LANGUAGES)[number]["id"]
@@ -36,8 +45,17 @@ function code(
   return {
     python: `def ${name}(${params}):\n    pass\n`,
     javascript: `function ${name}(${params}) {\n\n}\n`,
+    typescript: `function ${name}(${params}) {\n\n}\n`,
     java: `public class Solution {\n    public static ${javaReturn} ${name}(${javaParams}) {\n        ${javaBody}\n    }\n}\n`,
+    c: `#include <stdio.h>\n\n/* ${name}(${params}) */\n`,
     cpp: `#include <string>\n#include <vector>\nusing namespace std;\n\n${cppReturn} ${name}(${cppParams}) {\n    ${cppBody}\n}\n`,
+    csharp: `public class Solution {\n    public static object ${name}(${params}) {\n        return null;\n    }\n}\n`,
+    go: `package main\n\nfunc ${name}() interface{} {\n\treturn nil\n}\n`,
+    php: `<?php\nfunction ${name}(${params}) {\n\n}\n`,
+    ruby: `def ${name}(${params})\nend\n`,
+    kotlin: `fun ${name}(${params}): Any? {\n    return null\n}\n`,
+    swift: `func ${name}(${params}) -> Any? {\n    return nil\n}\n`,
+    rust: `fn ${name}() {\n}\n`,
   }
 }
 

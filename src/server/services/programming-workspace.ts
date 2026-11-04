@@ -14,12 +14,7 @@ import { PROGRAMMING_KIND, PROGRAMMING_QUESTIONS } from "@/server/programming-ca
 import { roleHas } from "@/server/permissions"
 import { saveAnswer, submitAttempt } from "@/server/services/attempts"
 
-const EMPTY_FILES: Record<LanguageId, string> = {
-  python: "",
-  javascript: "",
-  java: "",
-  cpp: "",
-}
+const EMPTY_FILES = Object.fromEntries(LANGUAGES.map((language) => [language.id, ""])) as Record<LanguageId, string>
 
 function cleanFiles(value: unknown): Record<LanguageId, string> {
   const source = value && typeof value === "object" ? (value as Record<string, unknown>) : {}

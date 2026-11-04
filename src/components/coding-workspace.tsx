@@ -8,7 +8,15 @@ import { useEffect, useMemo, useState } from "react"
 import { CodeEditor } from "@/components/code-editor"
 import { useSittingGuard } from "@/components/sitting-guard"
 import { runCases } from "@/lib/code-runner"
-import { Check, Send } from "lucide-react"
+import { Check, ChevronDown, Send } from "lucide-react"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   LANGUAGES,
   type CaseResult,
@@ -262,7 +270,7 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
 
   async function run(cases = question.cases.filter((item) => !item.hidden)) {
     if (!language.runnable) {
-      setError("Run checks Python and JavaScript in this browser. Java and C++ are saved for the teacher. The server does not execute code.")
+      setError("Run checks Python and JavaScript in this browser. The other languages are saved for the teacher. The server does not execute code.")
       setPanel("code")
       return null
     }
@@ -507,24 +515,37 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
         </section>
 
         <section className={`${panel === "code" ? "flex" : "hidden lg:flex"} min-h-0 min-w-0 flex-col`}>
-          <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-            <label className="text-xs text-muted-foreground" htmlFor="language">
-              Language
-            </label>
-            <select
-              id="language"
-              value={slot.language}
-              disabled={frozen}
-              onChange={(event) => updateLanguage(event.target.value as LanguageId)}
-              className="h-8 rounded-md border border-input bg-card px-2 text-sm"
-            >
-              {LANGUAGES.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                  {item.runnable ? "" : " · saved only"}
-                </option>
-              ))}
-            </select>
+          <div className="relative z-20 flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+            <span className="text-xs text-muted-foreground">Language</span>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                disabled={frozen}
+                className="inline-flex h-8 min-w-44 items-center justify-between gap-2 rounded-md border border-input bg-card px-2.5 text-sm"
+              >
+                <span>{language.label}</span>
+                <ChevronDown className="size-4 text-muted-foreground" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="max-h-80 w-64">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Runs in this browser</DropdownMenuLabel>
+                  {LANGUAGES.filter((item) => item.runnable).map((item) => (
+                    <DropdownMenuItem key={item.id} onClick={() => updateLanguage(item.id)}>
+                      <span className="flex-1">{item.label}</span>
+                      {slot.language === item.id ? <Check className="size-4" /> : null}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Saved for the teacher</DropdownMenuLabel>
+                  {LANGUAGES.filter((item) => !item.runnable).map((item) => (
+                    <DropdownMenuItem key={item.id} onClick={() => updateLanguage(item.id)}>
+                      <span className="flex-1">{item.label}</span>
+                      {slot.language === item.id ? <Check className="size-4" /> : null}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <button
               type="button"
               className="ml-auto text-xs text-muted-foreground underline-offset-2 hover:underline"
