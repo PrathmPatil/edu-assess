@@ -19,6 +19,7 @@ export function linksFor(
       return [
         { href: "/school", label: "Setup" },
         { href: "/school/academics", label: "Academics" },
+        { href: "/projects", label: "Projects" },
         { href: "/school/programming", label: "Programming" },
         { href: "/school/people", label: "People" },
         { href: "/school/exams", label: "Exams" },
@@ -30,6 +31,7 @@ export function linksFor(
       return [
         { href: "/school", label: "Overview" },
         { href: "/school/academics", label: "Academics" },
+        { href: "/projects", label: "Projects" },
         { href: "/school/programming", label: "Programming" },
         { href: "/school/people", label: "People" },
         { href: "/school/exams", label: "Exams" },
@@ -40,6 +42,7 @@ export function linksFor(
       return [
         { href: "/school", label: "Overview" },
         { href: "/school/academics", label: "Academics" },
+        { href: "/projects", label: "Projects" },
         { href: "/school/programming", label: "Programming" },
         { href: "/school/people", label: "People" },
         { href: "/school/exams", label: "Exams" },
@@ -56,6 +59,7 @@ export function linksFor(
       return [
         { href: "/teach", label: "Today" },
         { href: "/teach/programming", label: "Programming" },
+        { href: "/projects", label: "Projects" },
         { href: "/teach/questions", label: "Question bank" },
         { href: "/teach/papers/new", label: "New paper" },
         { href: "/teach/grading", label: "Marking" },
@@ -65,6 +69,7 @@ export function linksFor(
       return [
         { href: "/teach", label: "Today" },
         { href: "/teach/programming", label: "Programming" },
+        { href: "/projects", label: "Projects" },
         { href: "/teach/questions", label: "Question bank" },
         { href: "/teach/grading", label: "Marking" },
         ...(flags.practicals ? [{ href: "/teach/practicals", label: "Practicals" }] : []),
@@ -73,6 +78,7 @@ export function linksFor(
       return [
         { href: "/learn", label: "Assessments" },
         { href: "/learn/programming", label: "Programming" },
+        { href: "/projects", label: "Projects" },
         ...extras,
       ]
     case "PARENT":

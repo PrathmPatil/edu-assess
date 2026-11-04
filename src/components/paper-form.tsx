@@ -5,13 +5,14 @@ import { generatePaperAction } from "@/app/actions"
 import { ActionForm, Field, Select, SubmitButton } from "@/components/forms"
 import { Input } from "@/components/ui/input"
 
-type Offering = { classSectionId: string; subjectId: string; label: string }
+type Offering = { classSectionId: string; subjectId: string; label: string; subjectCode: string }
 type Topic = { id: string; subjectId: string; chapter: string; title: string }
 
 export function PaperForm({ offerings, topics }: { offerings: Offering[]; topics: Topic[] }) {
   const first = offerings[0]
   const [key, setKey] = useState(first ? `${first.classSectionId}|${first.subjectId}` : "")
   const [classSectionId, subjectId] = key.split("|")
+  const programming = offerings.find((offering) => offering.subjectId === subjectId)?.subjectCode === "PROG"
   const visible = useMemo(
     () => topics.filter((topic) => topic.subjectId === subjectId),
     [topics, subjectId],
@@ -46,7 +47,14 @@ export function PaperForm({ offerings, topics }: { offerings: Offering[]; topics
       </Field>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Total marks">
-          <Input name="totalMarks" type="number" min={1} max={100} required defaultValue={20} className="h-10" />
+          {programming ? (
+            <>
+              <input type="hidden" name="totalMarks" value="50" />
+              <p className="flex h-10 items-center text-sm text-muted-foreground">5 marks for each program</p>
+            </>
+          ) : (
+            <Input name="totalMarks" type="number" min={1} max={100} required defaultValue={20} className="h-10" />
+          )}
         </Field>
         <Field label="Minutes">
           <Input name="durationMinutes" type="number" min={5} max={240} required defaultValue={30} className="h-10" />
@@ -62,7 +70,9 @@ export function PaperForm({ offerings, topics }: { offerings: Offering[]; topics
       <fieldset className="grid gap-2">
         <legend className="text-sm font-medium">Chapters on this paper</legend>
         <p className="text-xs text-muted-foreground">
-          The draft pulls matching questions from your bank. If the bank is short, it leaves a syllabus draft for you to rewrite.
+          {programming
+            ? "Each ticked chapter is one program. This paper does not add objective questions."
+            : "The draft pulls matching questions from your bank. If the bank is short, it leaves a syllabus draft for you to rewrite."}
         </p>
         {visible.length === 0 ? (
           <p className="text-sm text-muted-foreground">Add a chapter in the question bank first.</p>

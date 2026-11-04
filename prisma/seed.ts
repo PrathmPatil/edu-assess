@@ -13,6 +13,7 @@ import {
   createTopic,
 } from "../src/server/services/academic"
 import { setProgrammingPaper } from "../src/server/services/programming"
+import { createProject, postProjectMessage } from "../src/server/services/projects"
 import { createBankQuestion } from "../src/server/services/questions"
 import {
   approveExam,
@@ -340,6 +341,19 @@ async function main() {
   })
   await submitForReview(meera, periodic.examId)
   await setProgrammingPaper(rohan, { teacherId: meeraUser.id })
+  const programming = await getDb().subject.findFirstOrThrow({
+    where: { organizationId: riverside.organizationId, code: "PROG" },
+  })
+  const folder = await createProject(meera, {
+    classSectionId: class10.id,
+    subjectId: programming.id,
+    title: "Class 10 programming folder",
+    brief: "A shared folder for Class 10 A. Open hello.py, then use the chat to ask about it.",
+  })
+  await postProjectMessage(meera, {
+    projectId: folder.projectId,
+    body: "Open hello.py in this folder. What does it print?",
+  })
 
   const greenYear = await createAcademicYear(fatima, {
     name: "2026–27",
@@ -392,6 +406,7 @@ async function main() {
   for (const item of scienceBank.long) {
     await addWritten(joseph, science.id, topicIds[item.topic]!, "DESCRIPTIVE", item)
   }
+  await setProgrammingPaper(fatima, { teacherId: josephUser.id })
   await generatePaper(joseph, {
     classSectionId: class8.id,
     subjectId: science.id,

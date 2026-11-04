@@ -44,16 +44,28 @@ async function loadExam(actor: Actor, examId: string) {
     include: {
       subject: true,
       classSection: true,
-      items: { orderBy: { sortOrder: "asc" } },
+      items: {
+        orderBy: { sortOrder: "asc" },
+        include: { questionVersion: { select: { stem: true } } },
+      },
     },
   })
   if (!exam || exam.status === "CANCELLED" || !isProgrammingExam(exam)) {
     throw new AppError("NOT_FOUND", "Programming paper not found.")
   }
-  if (exam.items.length < PROGRAMMING_PROBLEMS.length) {
+  if (exam.items.length < 1 || exam.items.length > PROGRAMMING_PROBLEMS.length) {
     throw new AppError("NOT_FOUND", "Programming paper not found.")
   }
   return { organizationId, exam }
+}
+
+function problemIndexes(items: { questionVersion: { stem: string } }[]) {
+  const ranked = [...PROGRAMMING_QUESTIONS.entries()].sort((a, b) => b[1].prompt.length - a[1].prompt.length)
+  const indexes = items.map((item) => ranked.find(([, question]) => item.questionVersion.stem.includes(question.prompt))?.[0] ?? -1)
+  const unique = new Set(indexes)
+  if (indexes.every((index) => index >= 0) && unique.size === indexes.length) return indexes
+  if (items.length === PROGRAMMING_PROBLEMS.length) return items.map((_, index) => index)
+  throw new AppError("NOT_FOUND", "Programming paper not found.")
 }
 
 async function openMode(actor: Actor, organizationId: string, exam: Awaited<ReturnType<typeof loadExam>>["exam"]) {
@@ -132,10 +144,12 @@ export async function loadProgrammingWorkspace(actor: Actor, examId: string): Pr
   })
   const submitted = drafts.some((draft) => draft.submittedAt)
   const locked = access.locked || (access.mode === "practice" && submitted)
-  const questions = PROGRAMMING_PROBLEMS.map((problem, index) => {
+  const indexes = problemIndexes(exam.items)
+  const questions = indexes.map((problemIndex, index) => {
+    const problem = PROGRAMMING_PROBLEMS[problemIndex]
     const item = exam.items[index]
-    const bank = PROGRAMMING_QUESTIONS[index]
-    if (!item || !bank) throw new AppError("NOT_FOUND", "Programming paper not found.")
+    const bank = PROGRAMMING_QUESTIONS[problemIndex]
+    if (!item || !problem || !bank) throw new AppError("NOT_FOUND", "Programming paper not found.")
     const shown = new Set(bank.examples.map((row) => row.input))
     return {
       examQuestionId: item.id,

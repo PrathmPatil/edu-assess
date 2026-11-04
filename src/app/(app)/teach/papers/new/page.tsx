@@ -38,6 +38,7 @@ async function NewPaper() {
             classSectionId: row.classSubject.classSectionId,
             subjectId: row.classSubject.subjectId,
             label: `${classLabel(row.classSubject.classSection.gradeLabel, row.classSubject.classSection.division)} · ${row.classSubject.subject.name}`,
+            subjectCode: row.classSubject.subject.code,
           }))}
           topics={topics.map((topic) => ({
             id: topic.id,

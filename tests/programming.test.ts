@@ -9,9 +9,9 @@ import {
 } from "@/server/programming-catalog"
 import { hashPassword } from "@/server/passwords"
 import { createAcademicYear, createPerson } from "@/server/services/academic"
-import { getExamAuthoring, listExams } from "@/server/services/exams"
+import { generatePaper, getExamAuthoring, listExams } from "@/server/services/exams"
 import { activateSchool, createSchool } from "@/server/services/platform"
-import { programmingDesk, setProgrammingPaper } from "@/server/services/programming"
+import { programmingDesk, repairSchoolProgramming, setProgrammingPaper } from "@/server/services/programming"
 import { emptyDatabase } from "../prisma/wipe"
 
 async function platformActor(): Promise<Actor> {
@@ -160,6 +160,99 @@ describe("programming paper", () => {
       where: { organizationId: created.organizationId, subject: { code: "PROG" } },
     })
     expect(questionCount).toBe(10)
+
+    const classNine = await getDb().classSection.findFirstOrThrow({
+      where: { organizationId: created.organizationId, gradeLabel: "9", division: "A" },
+    })
+    const selected = await getDb().syllabusTopic.findMany({
+      where: { organizationId: created.organizationId, subject: { code: "PROG" }, chapter: { in: ["1", "3"] } },
+      orderBy: { chapter: "asc" },
+    })
+    const drafted = await generatePaper(teacherActor, {
+      classSectionId: classNine.id,
+      subjectId: selected[0]!.subjectId,
+      topicIds: selected.map((topic) => topic.id),
+      title: "Even and leap year",
+      totalMarks: 20,
+      durationMinutes: 30,
+      difficulty: "moderate",
+      language: "en",
+    })
+    const programs = await getExamAuthoring(teacherActor, drafted.examId)
+    expect(programs.totalMarks).toBe(10)
+    expect(programs.sections.map((section) => section.title)).toEqual(["Programs"])
+    expect(programs.items).toHaveLength(2)
+    expect(programs.items.every((item) => item.questionVersion.type === "DESCRIPTIVE")).toBe(true)
+    expect(programs.items.every((item) => item.questionVersion.options.length === 0)).toBe(true)
+    expect(programs.items[0]?.questionVersion.stem).toContain("even or odd")
+    expect(programs.items[1]?.questionVersion.stem).toContain("leap year")
+
+    const bad = await getDb().exam.create({
+      data: {
+        organizationId: created.organizationId,
+        academicYearId: classNine.academicYearId,
+        classSectionId: classNine.id,
+        subjectId: selected[0]!.subjectId,
+        title: "Objective programming draft",
+        status: "DRAFT",
+        durationMinutes: 20,
+        totalMarks: 1,
+        language: "en",
+        difficulty: "moderate",
+        instructions: "Choose one.",
+        createdById: admin.userId,
+      },
+    })
+    const mcqQuestion = await getDb().question.create({
+      data: {
+        organizationId: created.organizationId,
+        subjectId: selected[0]!.subjectId,
+        createdById: admin.userId,
+      },
+    })
+    const mcqVersion = await getDb().questionVersion.create({
+      data: {
+        organizationId: created.organizationId,
+        questionId: mcqQuestion.id,
+        version: 1,
+        type: "MCQ",
+        difficulty: "easy",
+        stem: "Draft 1. Which statement best matches the learning outcome for Even or odd?",
+        marks: 1,
+        answerKey: "Even",
+        source: "generated",
+        options: {
+          create: [
+            { label: "A", text: "Even", isCorrect: true, sortOrder: 0 },
+            { label: "B", text: "Odd", isCorrect: false, sortOrder: 1 },
+            { label: "C", text: "Both", isCorrect: false, sortOrder: 2 },
+            { label: "D", text: "Neither", isCorrect: false, sortOrder: 3 },
+          ],
+        },
+      },
+    })
+    const objective = await getDb().examSection.create({
+      data: { examId: bad.id, title: "Section A · Objective", instructions: "Choose.", sortOrder: 0 },
+    })
+    await getDb().examQuestion.create({
+      data: { examId: bad.id, sectionId: objective.id, questionVersionId: mcqVersion.id, sortOrder: 0, marks: 1 },
+    })
+    await getDb().examTopic.create({
+      data: { examId: bad.id, topicId: selected[0]!.id },
+    })
+    const repaired = await repairSchoolProgramming(admin)
+    expect(repaired.repaired).toContain(bad.id)
+    const fixed = await getExamAuthoring(teacherActor, bad.id)
+    expect(fixed.totalMarks).toBe(5)
+    expect(fixed.sections[0]?.title).toBe("Programs")
+    expect(fixed.items).toHaveLength(1)
+    expect(fixed.items[0]?.questionVersion.type).toBe("DESCRIPTIVE")
+    expect(fixed.items[0]?.questionVersion.stem).toContain("even or odd")
+    expect(
+      await getDb().question.count({
+        where: { organizationId: created.organizationId, subject: { code: "PROG" }, versions: { some: { type: "MCQ" } } },
+      }),
+    ).toBe(0)
 
     const otherSchool = await createSchool(platform, {
       name: "North School",

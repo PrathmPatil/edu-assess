@@ -33,6 +33,7 @@ export function PaperSheet({
   resultsHref?: string
 }) {
   const drafting = author && exam.status === "DRAFT"
+  const programming = exam.subject.code === "PROG"
   const numbers = new Map(exam.items.map((item, index) => [item.id, index + 1]))
   const engine = engineName(exam.generationMeta)
   return (
@@ -108,7 +109,7 @@ export function PaperSheet({
                 <article key={item.id} className="rounded-xl border border-border bg-card p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span>
-                      Question {number} · {questionTypeLabel(version.type)} · {item.marks}{" "}
+                      Question {number} · {programming ? "Program" : questionTypeLabel(version.type)} · {item.marks}{" "}
                       {item.marks === 1 ? "mark" : "marks"}
                     </span>
                     <span>{version.source === "generated" ? "Syllabus draft" : "Question bank"}</span>

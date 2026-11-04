@@ -243,13 +243,17 @@ async function ensureQuestion(
   topicId: string,
   question: ProgrammingQuestion,
 ) {
-  const existing = await getDb().question.findFirst({
-    where: { organizationId, subjectId, topicId },
+  const stem = programmingStem(question)
+  const existing = await getDb().questionVersion.findFirst({
+    where: {
+      organizationId,
+      type: "DESCRIPTIVE",
+      stem,
+      question: { organizationId, subjectId },
+    },
     orderBy: { createdAt: "asc" },
-    include: { versions: { orderBy: { version: "desc" }, take: 1 } },
   })
-  const version = existing?.versions[0]
-  if (version) return version
+  if (existing) return existing
   return getDb().$transaction(async (tx) => {
     const created = await tx.question.create({
       data: {
@@ -266,7 +270,7 @@ async function ensureQuestion(
         version: 1,
         type: "DESCRIPTIVE",
         difficulty: "easy",
-        stem: programmingStem(question),
+        stem,
         marks: PROGRAMMING_MARKS,
         answerKey: programmingAnswerKey(question),
         explanation: "Mark the program from the cases. The sample is a Python reference and is not executed.",
@@ -412,4 +416,194 @@ export async function setProgrammingPaper(actor: Actor, input: { teacherId?: str
     notice: teacherName ? `${notice} ${teacherName} can open both drafts.` : notice,
     papers,
   }
+}
+
+function catalogQuestion(topic: { chapter: string; title: string }) {
+  return (
+    PROGRAMMING_QUESTIONS.find((question) => question.chapter === topic.chapter || question.title === topic.title) ??
+    null
+  )
+}
+
+async function versionsForQuestions(
+  actor: Actor,
+  organizationId: string,
+  subjectId: string,
+  questions: ProgrammingQuestion[],
+) {
+  const rows = []
+  for (const [index, question] of questions.entries()) {
+    const topic = await ensureTopic(actor, organizationId, subjectId, question, index + 1)
+    rows.push({
+      topicId: topic.id,
+      version: await ensureQuestion(actor, organizationId, subjectId, topic.id, question),
+    })
+  }
+  return rows
+}
+
+const PROGRAM_SECTION = {
+  title: "Programs",
+  instructions: "Write a program for every question. Match the cases, including the boundaries.",
+}
+
+export async function generateProgrammingDraft(
+  actor: Actor,
+  input: {
+    organizationId: string
+    classSection: { id: string; academicYearId: string }
+    subjectId: string
+    topics: { id: string; chapter: string; title: string }[]
+    title: string
+    durationMinutes: number
+    difficulty: string
+    language: string
+  },
+) {
+  const chosen: ProgrammingQuestion[] = []
+  for (const topic of input.topics) {
+    const question = catalogQuestion(topic)
+    if (!question) {
+      throw new AppError(
+        "VALIDATION",
+        "A programming paper uses the program chapters. It does not add objective questions.",
+      )
+    }
+    if (!chosen.some((row) => row.chapter === question.chapter)) chosen.push(question)
+  }
+  chosen.sort((a, b) => Number(a.chapter) - Number(b.chapter))
+  const rows = await versionsForQuestions(actor, input.organizationId, input.subjectId, chosen)
+  const exam = await getDb().$transaction(async (tx) => {
+    const created = await tx.exam.create({
+      data: {
+        organizationId: input.organizationId,
+        academicYearId: input.classSection.academicYearId,
+        classSectionId: input.classSection.id,
+        subjectId: input.subjectId,
+        title: input.title,
+        status: "DRAFT",
+        durationMinutes: input.durationMinutes,
+        totalMarks: rows.length * PROGRAMMING_MARKS,
+        language: input.language,
+        difficulty: input.difficulty,
+        instructions: PAPER_INSTRUCTIONS,
+        generationModel: "programming-set",
+        generationMeta: {
+          kind: PROGRAMMING_KIND,
+          engine: "the programming practice set",
+          questionCount: rows.length,
+          topicIds: rows.map((row) => row.topicId),
+        },
+        createdById: actor.userId,
+      },
+    })
+    await tx.examTopic.createMany({
+      data: rows.map((row) => ({ examId: created.id, topicId: row.topicId })),
+    })
+    const section = await tx.examSection.create({
+      data: { examId: created.id, ...PROGRAM_SECTION, sortOrder: 0 },
+    })
+    await tx.examQuestion.createMany({
+      data: rows.map((row, index) => ({
+        examId: created.id,
+        sectionId: section.id,
+        questionVersionId: row.version.id,
+        sortOrder: index,
+        marks: PROGRAMMING_MARKS,
+      })),
+    })
+    return created
+  })
+  return exam.id
+}
+
+export async function repairSchoolProgramming(actor: Actor) {
+  const set = await setProgrammingPaper(actor)
+  const organizationId = requireOrg(actor)
+  const subject = await getDb().subject.findFirstOrThrow({
+    where: { organizationId, code: PROGRAMMING_SUBJECT.code },
+  })
+  const exams = await getDb().exam.findMany({
+    where: { organizationId, subjectId: subject.id, status: "DRAFT" },
+    include: {
+      items: { include: { questionVersion: true } },
+      topics: { include: { topic: true } },
+      attempts: { select: { id: true } },
+    },
+  })
+  const repaired: string[] = []
+  for (const exam of exams) {
+    if (exam.attempts.length > 0) continue
+    const broken = exam.items.some(
+      (item) => item.questionVersion.type !== "DESCRIPTIVE" || item.questionVersion.stem.startsWith("Draft "),
+    )
+    if (!broken) continue
+    const mapped = exam.topics
+      .map((row) => catalogQuestion(row.topic))
+      .filter((question): question is ProgrammingQuestion => question !== null)
+    const unique = [...new Map(mapped.map((question) => [question.chapter, question])).values()]
+    unique.sort((a, b) => Number(a.chapter) - Number(b.chapter))
+    const questions = unique.length > 0 ? unique : [...PROGRAMMING_QUESTIONS]
+    const rows = await versionsForQuestions(actor, organizationId, subject.id, questions)
+    await getDb().$transaction(async (tx) => {
+      await tx.programmingDraft.deleteMany({ where: { examId: exam.id } })
+      await tx.examQuestion.deleteMany({ where: { examId: exam.id } })
+      await tx.examSection.deleteMany({ where: { examId: exam.id } })
+      await tx.examTopic.deleteMany({ where: { examId: exam.id } })
+      await tx.examTopic.createMany({
+        data: rows.map((row) => ({ examId: exam.id, topicId: row.topicId })),
+      })
+      const section = await tx.examSection.create({
+        data: { examId: exam.id, ...PROGRAM_SECTION, sortOrder: 0 },
+      })
+      await tx.examQuestion.createMany({
+        data: rows.map((row, index) => ({
+          examId: exam.id,
+          sectionId: section.id,
+          questionVersionId: row.version.id,
+          sortOrder: index,
+          marks: PROGRAMMING_MARKS,
+        })),
+      })
+      await tx.exam.update({
+        where: { id: exam.id },
+        data: {
+          totalMarks: rows.length * PROGRAMMING_MARKS,
+          durationMinutes: Math.min(240, Math.max(exam.durationMinutes, questions.length * 9)),
+          instructions: PAPER_INSTRUCTIONS,
+          generationModel: "programming-set",
+          generationMeta: {
+            kind: PROGRAMMING_KIND,
+            engine: "the programming practice set",
+            questionCount: rows.length,
+            repaired: true,
+          },
+        },
+      })
+    })
+    repaired.push(exam.id)
+  }
+  const used = await getDb().examQuestion.findMany({
+    where: { exam: { organizationId } },
+    select: { questionVersionId: true },
+  })
+  const usedIds = new Set(used.map((row) => row.questionVersionId))
+  const bank = await getDb().question.findMany({
+    where: { organizationId, subjectId: subject.id },
+    include: { versions: true },
+  })
+  let removed = 0
+  for (const question of bank) {
+    const junk =
+      question.versions.length > 0 &&
+      question.versions.every(
+        (version) => version.stem.startsWith("Draft ") || version.type === "MCQ" || version.type === "SHORT",
+      )
+    const referenced = question.versions.some((version) => usedIds.has(version.id))
+    if (junk && !referenced) {
+      await getDb().question.delete({ where: { id: question.id } })
+      removed += 1
+    }
+  }
+  return { notice: set.notice, repaired, removed }
 }

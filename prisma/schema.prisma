@@ -111,6 +111,7 @@ model Organization {
   requestLogs        RequestLog[]
   programmingDrafts  ProgrammingDraft[]
   sittingSignals     SittingSignal[]
+  classProjects      ClassProject[]
 }
 
 model OrganizationSettings {
@@ -149,6 +150,8 @@ model User {
   deletionRequests   DeletionRequest[]    @relation("DeletionRequester")
   requestLogs        RequestLog[]
   programmingDrafts  ProgrammingDraft[]
+  projectsCreated    ClassProject[]       @relation("ProjectCreator")
+  projectMessages    ProjectMessage[]
 }
 
 model RoleAssignment {
@@ -234,6 +237,7 @@ model ClassSection {
   exams          Exam[]
   vivaTemplates  VivaTemplate[]
   practicalTasks PracticalTask[]
+  projects       ClassProject[]
 
   @@unique([organizationId, academicYearId, gradeLabel, division])
 }
@@ -251,8 +255,53 @@ model Subject {
   syllabusDocuments SyllabusDocument[]
   vivaTemplates  VivaTemplate[]
   practicalTasks PracticalTask[]
+  projects       ClassProject[]
 
   @@unique([organizationId, code])
+}
+
+model ClassProject {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  classSectionId String       @db.Uuid
+  classSection   ClassSection @relation(fields: [classSectionId], references: [id], onDelete: Cascade)
+  subjectId      String       @db.Uuid
+  subject        Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  title          String
+  brief          String       @default("")
+  createdById    String       @db.Uuid
+  createdBy      User         @relation("ProjectCreator", fields: [createdById], references: [id])
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  files          ProjectFile[]
+  messages       ProjectMessage[]
+
+  @@index([organizationId, classSectionId])
+}
+
+model ProjectFile {
+  id        String       @id @default(uuid()) @db.Uuid
+  projectId String       @db.Uuid
+  project   ClassProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name      String
+  body      String       @default("")
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@unique([projectId, name])
+}
+
+model ProjectMessage {
+  id        String       @id @default(uuid()) @db.Uuid
+  projectId String       @db.Uuid
+  project   ClassProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  authorId  String       @db.Uuid
+  author    User         @relation(fields: [authorId], references: [id])
+  body      String
+  createdAt DateTime     @default(now())
+
+  @@index([projectId, createdAt])
 }
 
 model ClassSubject {

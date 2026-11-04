@@ -20,7 +20,9 @@ import type { SittingRules } from "@/lib/sitting"
 import { parseKolkata } from "@/lib/time"
 import { gradeSubmittedAttempt } from "@/server/services/grading"
 import { purgeExpiredScripts } from "@/server/services/retention"
+import { generateProgrammingDraft } from "@/server/services/programming"
 import { saveSittingRules } from "@/server/services/sitting"
+import { PROGRAMMING_SUBJECT } from "@/server/programming-catalog"
 
 const generateSchema = z.object({
   classSectionId: z.uuid(),
@@ -162,6 +164,22 @@ export async function generatePaper(actor: Actor, input: GenerateInput) {
   })
   if (topics.length !== data.topicIds.length) {
     throw new AppError("NOT_FOUND", "One or more chapters are not in this subject.")
+  }
+  const subject = await getDb().subject.findFirst({
+    where: { id: data.subjectId, organizationId: organization.id },
+  })
+  if (subject?.code === PROGRAMMING_SUBJECT.code) {
+    const examId = await generateProgrammingDraft(actor, {
+      organizationId: organization.id,
+      classSection,
+      subjectId: subject.id,
+      topics,
+      title: data.title,
+      durationMinutes: data.durationMinutes,
+      difficulty: data.difficulty,
+      language: data.language,
+    })
+    return { examId }
   }
   const slots = buildBlueprint(data.totalMarks)
   const versions = await getDb().questionVersion.findMany({
