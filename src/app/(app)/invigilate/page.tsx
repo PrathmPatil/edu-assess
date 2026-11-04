@@ -4,6 +4,7 @@ import { requireActor } from "@/server/auth"
 import { listLiveSittings } from "@/server/services/invigilation"
 import { formatWhen } from "@/lib/format"
 import { ATTEMPT_STATUS_LABEL } from "@/lib/labels"
+import { sittingNotes } from "@/lib/sitting"
 
 export const metadata = { title: "Sitting" }
 
@@ -23,7 +24,7 @@ async function Sitting() {
       <div>
         <h1 className="font-heading text-3xl">Sitting</h1>
         <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-          Who has started, and who has submitted. Question papers and answer keys are not on this desk.
+          Who has started, who has submitted, and the sitting checks the examiner turned on. Question papers and answer keys are not on this desk.
         </p>
       </div>
       {exams.length === 0 ? (
@@ -38,10 +39,20 @@ async function Sitting() {
               {exam.subjectName} · {exam.classLabel}
               {exam.scheduledCloseAt ? ` · closes ${formatWhen(exam.scheduledCloseAt)}` : ""}
             </p>
-            <ul className="mt-3 space-y-1 text-sm">
+            <p className="mt-1 text-sm text-muted-foreground">
+              {sittingNotes(exam.rules).length === 0
+                ? "Copy and paste, the camera, the microphone, and tab changes are open."
+                : sittingNotes(exam.rules).map((note) => note.title).join(" · ")}
+            </p>
+            <ul className="mt-3 space-y-2 text-sm">
               {exam.students.map((student) => (
                 <li key={student.name}>
-                  {student.name} · {ATTEMPT_STATUS_LABEL[student.status] ?? student.status}
+                  <p>
+                    {student.name} · {ATTEMPT_STATUS_LABEL[student.status] ?? student.status}
+                  </p>
+                  {student.notes.length > 0 ? (
+                    <p className="text-muted-foreground">{student.notes.join(" · ")}</p>
+                  ) : null}
                 </li>
               ))}
             </ul>

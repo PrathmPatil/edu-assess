@@ -1,10 +1,9 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Suspense } from "react"
-import { startExamAction } from "@/app/actions"
 import { CodingWorkspace } from "@/components/coding-workspace"
 import { ExamPlayer } from "@/components/exam-player"
-import { ActionForm, SubmitButton } from "@/components/forms"
+import { ExamStart } from "@/components/exam-start"
 import { requireActor } from "@/server/auth"
 import { AppError } from "@/server/errors"
 import { getPlayer } from "@/server/services/attempts"
@@ -47,20 +46,16 @@ async function Player({ params }: { params: Promise<{ examId: string }> }) {
         </Link>
       ) : null}
       {player.phase === "ready" ? (
-        <div className="max-w-lg space-y-4">
-          <h1 className="font-heading text-3xl">{player.title}</h1>
-          <p className="text-sm text-muted-foreground">
-            {player.subjectName} · {player.classLabel} · {player.totalMarks} marks · {player.durationMinutes} minutes
-          </p>
-          {player.instructions ? <p className="text-sm leading-6">{player.instructions}</p> : null}
-          <p className="text-sm leading-6">
-            The clock starts when you begin, and it is kept on the server. Answers save as you go. You cannot change the script after you submit.
-          </p>
-          <ActionForm action={startExamAction}>
-            <input type="hidden" name="examId" value={player.examId} />
-            <SubmitButton pendingLabel="Starting…">Start exam</SubmitButton>
-          </ActionForm>
-        </div>
+        <ExamStart
+          examId={player.examId}
+          title={player.title}
+          subjectName={player.subjectName}
+          classLabel={player.classLabel}
+          totalMarks={player.totalMarks}
+          durationMinutes={player.durationMinutes}
+          instructions={player.instructions}
+          rules={player.sitting}
+        />
       ) : null}
       {player.phase === "closed" ? (
         <div className="max-w-lg">
@@ -79,6 +74,7 @@ async function Player({ params }: { params: Promise<{ examId: string }> }) {
           timedOut={"timedOut" in player ? player.timedOut : false}
           questions={player.questions}
           initialAnswers={player.answers}
+          sitting={player.sitting}
         />
       ) : null}
     </div>

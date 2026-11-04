@@ -1,0 +1,111 @@
+export type SittingRules = {
+  restrictCopyPaste: boolean
+  requireCamera: boolean
+  requireMicrophone: boolean
+  restrictTabChange: boolean
+}
+
+export const OPEN_SITTING: SittingRules = {
+  restrictCopyPaste: false,
+  requireCamera: false,
+  requireMicrophone: false,
+  restrictTabChange: false,
+}
+
+export const SITTING_KINDS = [
+  "TAB_LEFT",
+  "COPY_BLOCKED",
+  "PASTE_BLOCKED",
+  "CAMERA_ON",
+  "CAMERA_OFF",
+  "MICROPHONE_ON",
+  "MICROPHONE_OFF",
+] as const
+
+export type SittingKind = (typeof SITTING_KINDS)[number]
+
+export function isSittingKind(value: string): value is SittingKind {
+  return (SITTING_KINDS as readonly string[]).includes(value)
+}
+
+export function sittingFromRecord(row: SittingRules): SittingRules {
+  return {
+    restrictCopyPaste: row.restrictCopyPaste,
+    requireCamera: row.requireCamera,
+    requireMicrophone: row.requireMicrophone,
+    restrictTabChange: row.restrictTabChange,
+  }
+}
+
+export function sittingNotes(rules: SittingRules): { title: string; detail: string }[] {
+  const notes: { title: string; detail: string }[] = []
+  if (rules.restrictCopyPaste) {
+    notes.push({
+      title: "Copy and paste are off",
+      detail: "You can type. You cannot copy the question or paste an answer.",
+    })
+  }
+  if (rules.requireCamera) {
+    notes.push({
+      title: "Camera stays on",
+      detail: "Allow the camera in this browser. The picture stays on your screen and is not uploaded.",
+    })
+  }
+  if (rules.requireMicrophone) {
+    notes.push({
+      title: "Microphone stays on",
+      detail: "Allow the microphone in this browser. Audio is not recorded.",
+    })
+  }
+  if (rules.restrictTabChange) {
+    notes.push({
+      title: "Stay on this tab",
+      detail: "Leaving the tab is shown to the invigilator.",
+    })
+  }
+  return notes
+}
+
+export function signalNotes(rules: SittingRules, kinds: string[]): string[] {
+  const counts = new Map<string, number>()
+  let lastCamera = ""
+  let lastMic = ""
+  for (const kind of kinds) {
+    counts.set(kind, (counts.get(kind) ?? 0) + 1)
+    if (kind === "CAMERA_ON" || kind === "CAMERA_OFF") lastCamera = kind
+    if (kind === "MICROPHONE_ON" || kind === "MICROPHONE_OFF") lastMic = kind
+  }
+  const notes: string[] = []
+  const tabs = counts.get("TAB_LEFT") ?? 0
+  if (rules.restrictTabChange && tabs > 0) {
+    notes.push(tabs === 1 ? "Left the tab once" : `Left the tab ${tabs} times`)
+  }
+  const copies = counts.get("COPY_BLOCKED") ?? 0
+  if (rules.restrictCopyPaste && copies > 0) {
+    notes.push(copies === 1 ? "Copy blocked once" : `Copy blocked ${copies} times`)
+  }
+  const pastes = counts.get("PASTE_BLOCKED") ?? 0
+  if (rules.restrictCopyPaste && pastes > 0) {
+    notes.push(pastes === 1 ? "Paste blocked once" : `Paste blocked ${pastes} times`)
+  }
+  if (rules.requireCamera) {
+    notes.push(lastCamera === "CAMERA_OFF" ? "Camera off" : lastCamera === "CAMERA_ON" ? "Camera on" : "Camera not seen")
+  }
+  if (rules.requireMicrophone) {
+    notes.push(
+      lastMic === "MICROPHONE_OFF" ? "Microphone off" : lastMic === "MICROPHONE_ON" ? "Microphone on" : "Microphone not seen",
+    )
+  }
+  return notes
+}
+
+export function isChecked(value: unknown) {
+  return value === true || value === "true" || value === "on" || value === "1"
+}
+
+export function ruleForKind(kind: SittingKind): keyof SittingRules {
+  if (kind === "TAB_LEFT") return "restrictTabChange"
+  if (kind === "COPY_BLOCKED" || kind === "PASTE_BLOCKED") return "restrictCopyPaste"
+  if (kind === "CAMERA_ON" || kind === "CAMERA_OFF") return "requireCamera"
+  return "requireMicrophone"
+}

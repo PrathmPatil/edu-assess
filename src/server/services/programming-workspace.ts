@@ -2,6 +2,7 @@ import type { Actor } from "@/server/actor"
 import { requireOrg } from "@/server/actor"
 import { getDb } from "@/server/db"
 import { AppError } from "@/server/errors"
+import { sittingFromRecord } from "@/lib/sitting"
 import {
   isLanguageId,
   LANGUAGES,
@@ -172,6 +173,7 @@ export async function loadProgrammingWorkspace(actor: Actor, examId: string): Pr
       language: isLanguageId(draft.language) ? draft.language : "python",
       files: cleanFiles(draft.files),
     })),
+    sitting: access.mode === "exam" ? sittingFromRecord(exam) : null,
   }
 }
 

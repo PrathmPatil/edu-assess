@@ -14,6 +14,7 @@ export async function emptyDatabase() {
   await db.aiRun.deleteMany()
   await db.auditLog.deleteMany()
   await db.gradeEntry.deleteMany()
+  await db.sittingSignal.deleteMany()
   await db.attemptAnswer.deleteMany()
   await db.examAttempt.deleteMany()
   await db.examQuestion.deleteMany()

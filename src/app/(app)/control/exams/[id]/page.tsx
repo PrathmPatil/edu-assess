@@ -4,17 +4,16 @@ import {
   approveAction,
   cancelExamAction,
   closeExamAction,
-  openExamAction,
   publishAction,
   reopenAttemptAction,
   returnPaperAction,
-  scheduleExamAction,
 } from "@/app/actions"
 import { ActionForm, Field, SubmitButton } from "@/components/forms"
 import { PaperSheet } from "@/components/paper-sheet"
+import { SittingOpenPanel } from "@/components/sitting-open-panel"
 import { Textarea } from "@/components/ui/textarea"
-import { Input } from "@/components/ui/input"
 import { formatWhen } from "@/lib/format"
+import { sittingFromRecord, sittingNotes, type SittingRules } from "@/lib/sitting"
 import { orNotFound } from "@/lib/load"
 import { ATTEMPT_STATUS_LABEL } from "@/lib/labels"
 import { requireActor } from "@/server/auth"
@@ -42,7 +41,13 @@ async function ControlExam({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className="space-y-6">
       <div className="print:hidden">
-        <ExamActions status={exam.status} examId={exam.id} summary={summary} roster={roster} />
+        <ExamActions
+          status={exam.status}
+          examId={exam.id}
+          summary={summary}
+          roster={roster}
+          sitting={sittingFromRecord(exam)}
+        />
       </div>
       <PaperSheet
         exam={exam}
@@ -59,12 +64,15 @@ function ExamActions({
   examId,
   summary,
   roster,
+  sitting,
 }: {
   status: string
   examId: string
   summary?: { assigned: number; submitted: number; scheduledOpenAt?: Date | null; scheduledCloseAt?: Date | null }
   roster: { attemptId: string; studentName: string; status: string; reopenCount: number }[]
+  sitting: SittingRules
 }) {
+  const notes = sittingNotes(sitting)
   return (
     <div className="space-y-4 rounded-xl border border-border bg-card p-4">
       <div>
@@ -95,24 +103,23 @@ function ExamActions({
           </ActionForm>
         </div>
       ) : null}
-      {status === "APPROVED" ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          <ActionForm action={openExamAction}>
-            <input type="hidden" name="examId" value={examId} />
-            <SubmitButton pendingLabel="Opening…">Open exam</SubmitButton>
-          </ActionForm>
-          <ActionForm action={scheduleExamAction} className="grid gap-3">
-            <input type="hidden" name="examId" value={examId} />
-            <Field label="Open (Asia/Kolkata)">
-              <Input name="openAt" type="datetime-local" required className="h-10" />
-            </Field>
-            <Field label="Close (Asia/Kolkata)" hint="Anyone still writing is submitted at this time.">
-              <Input name="closeAt" type="datetime-local" required className="h-10" />
-            </Field>
-            <SubmitButton variant="outline" pendingLabel="Saving…">
-              Schedule sitting
-            </SubmitButton>
-          </ActionForm>
+      {status === "APPROVED" ? <SittingOpenPanel examId={examId} initial={sitting} /> : null}
+      {status === "LIVE" || status === "CLOSED" || status === "PUBLISHED" ? (
+        <div>
+          <h3 className="font-medium">Sitting access</h3>
+          {notes.length === 0 ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Copy and paste, the camera, the microphone, and tab changes were left open.
+            </p>
+          ) : (
+            <ul className="mt-2 space-y-1 text-sm">
+              {notes.map((note) => (
+                <li key={note.title}>
+                  <span className="font-medium">{note.title}.</span> {note.detail}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       ) : null}
       {status === "LIVE" ? (

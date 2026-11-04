@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { saveAnswerAction, submitAttemptAction } from "@/app/actions"
+import { useSittingGuard } from "@/components/sitting-guard"
 import { Button } from "@/components/ui/button"
+import { OPEN_SITTING, type SittingRules } from "@/lib/sitting"
 
 type Question = {
   examQuestionId: string
@@ -30,6 +32,7 @@ export function ExamPlayer({
   timedOut,
   questions,
   initialAnswers,
+  sitting = OPEN_SITTING,
 }: {
   examId: string
   attemptId: string
@@ -40,6 +43,7 @@ export function ExamPlayer({
   timedOut?: boolean
   questions: Question[]
   initialAnswers: Answer[]
+  sitting?: SittingRules
 }) {
   const [answers, setAnswers] = useState<Record<string, Answer>>(() => {
     const map: Record<string, Answer> = {}
@@ -136,9 +140,26 @@ export function ExamPlayer({
     remaining === null
       ? null
       : `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`
+  const guard = useSittingGuard(examId, sitting, !locked)
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" {...guard.handlers}>
+      {guard.cover}
+      {guard.preview}
+      {guard.tabWarning ? (
+        <p role="alert" className="rounded-xl border border-border bg-accent px-4 py-3 text-sm">
+          {guard.tabWarning}{" "}
+          <button type="button" className="font-medium text-primary" onClick={guard.dismissTab}>
+            Continue
+          </button>
+        </p>
+      ) : null}
+      {guard.titles.length > 0 && !locked ? (
+        <p className="text-sm text-muted-foreground">{guard.titles.join(" · ")}</p>
+      ) : null}
+      {guard.microphoneOn ? (
+        <p className="text-sm text-primary">Microphone is on. Audio is not recorded.</p>
+      ) : null}
       <div className="sticky top-16 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
         <div>
           <p className="font-heading text-xl">{title}</p>

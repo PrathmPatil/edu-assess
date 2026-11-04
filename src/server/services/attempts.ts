@@ -4,6 +4,7 @@ import { getDb } from "@/server/db"
 import { AppError } from "@/server/errors"
 import { logEvent } from "@/server/log"
 import { assertPermission } from "@/server/permissions"
+import { sittingFromRecord } from "@/lib/sitting"
 import { parentCanRead } from "@/server/services/family"
 import { gradeSubmittedAttempt } from "@/server/services/grading"
 
@@ -262,6 +263,7 @@ export async function getPlayer(actor: Actor, examId: string) {
     totalMarks: exam.totalMarks,
     instructions: exam.instructions,
     examStatus: exam.status,
+    sitting: sittingFromRecord(exam),
     serverNow,
   }
   if (!attempt || attempt.status === "NOT_STARTED") {

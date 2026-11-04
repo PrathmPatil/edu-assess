@@ -110,6 +110,7 @@ model Organization {
   deletionRequests   DeletionRequest[]
   requestLogs        RequestLog[]
   programmingDrafts  ProgrammingDraft[]
+  sittingSignals     SittingSignal[]
 }
 
 model OrganizationSettings {
@@ -393,6 +394,10 @@ model Exam {
   scheduledOpenAt DateTime?
   scheduledCloseAt DateTime?
   generationModel String       @default("pariksha-draft-1")
+  restrictCopyPaste  Boolean   @default(false)
+  requireCamera      Boolean   @default(false)
+  requireMicrophone  Boolean   @default(false)
+  restrictTabChange  Boolean   @default(false)
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
   sections        ExamSection[]
@@ -400,6 +405,7 @@ model Exam {
   topics          ExamTopic[]
   attempts        ExamAttempt[]
   programmingDrafts ProgrammingDraft[]
+  sittingSignals  SittingSignal[]
 
   @@index([organizationId, status])
 }
@@ -479,9 +485,25 @@ model ExamAttempt {
   createdAt      DateTime      @default(now())
   answers        AttemptAnswer[]
   grades         GradeEntry[]
+  sittingSignals SittingSignal[]
 
   @@unique([examId, studentId])
   @@index([organizationId, studentId])
+}
+
+model SittingSignal {
+  id             String      @id @default(uuid()) @db.Uuid
+  organizationId String      @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  examId         String      @db.Uuid
+  exam           Exam        @relation(fields: [examId], references: [id], onDelete: Cascade)
+  attemptId      String      @db.Uuid
+  attempt        ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  kind           String
+  createdAt      DateTime    @default(now())
+
+  @@index([organizationId, examId, createdAt])
+  @@index([attemptId, kind])
 }
 
 model AttemptAnswer {

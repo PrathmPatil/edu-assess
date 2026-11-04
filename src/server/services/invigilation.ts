@@ -1,6 +1,7 @@
 import type { Actor } from "@/server/actor"
 import { requireOrg } from "@/server/actor"
 import { getDb } from "@/server/db"
+import { signalNotes, sittingFromRecord } from "@/lib/sitting"
 import { assertPermission } from "@/server/permissions"
 
 export async function listLiveSittings(actor: Actor) {
@@ -15,17 +16,31 @@ export async function listLiveSittings(actor: Actor) {
     },
     orderBy: { openedAt: "desc" },
   })
-  return exams.map((exam) => ({
-    id: exam.id,
-    title: exam.title,
-    subjectName: exam.subject.name,
-    classLabel: `Class ${exam.classSection.gradeLabel} ${exam.classSection.division}`,
-    scheduledCloseAt: exam.scheduledCloseAt,
-    students: exam.attempts
-      .map((attempt) => ({
-        name: attempt.student.name,
-        status: attempt.status,
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name)),
-  }))
+  const signals = exams.length
+    ? await getDb().sittingSignal.findMany({
+        where: { organizationId, examId: { in: exams.map((exam) => exam.id) } },
+        orderBy: { createdAt: "asc" },
+      })
+    : []
+  return exams.map((exam) => {
+    const rules = sittingFromRecord(exam)
+    return {
+      id: exam.id,
+      title: exam.title,
+      subjectName: exam.subject.name,
+      classLabel: `Class ${exam.classSection.gradeLabel} ${exam.classSection.division}`,
+      scheduledCloseAt: exam.scheduledCloseAt,
+      rules,
+      students: exam.attempts
+        .map((attempt) => ({
+          name: attempt.student.name,
+          status: attempt.status,
+          notes: signalNotes(
+            rules,
+            signals.filter((signal) => signal.attemptId === attempt.id).map((signal) => signal.kind),
+          ),
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    }
+  })
 }

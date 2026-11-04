@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { CodeEditor } from "@/components/code-editor"
+import { useSittingGuard } from "@/components/sitting-guard"
 import { Button } from "@/components/ui/button"
 import { runCases } from "@/lib/code-runner"
 import {
@@ -230,11 +231,14 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
     }
   }
 
+  const guard = useSittingGuard(data.examId, data.sitting, data.mode === "exam" && !locked)
   if (!question || !slot) return null
   const hiddenCount = question.cases.filter((item) => item.hidden).length
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-background">
+    <div className="fixed inset-0 z-50 flex flex-col bg-background" {...guard.handlers}>
+      {guard.cover}
+      {guard.preview}
       <header className="flex items-center gap-3 border-b border-border px-3 py-2">
         <Link href={exitHref} className="shrink-0 text-sm text-primary">
           Exit
@@ -253,6 +257,20 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
       {data.mode === "preview" ? (
         <p className="border-b border-border bg-accent px-3 py-2 text-xs text-muted-foreground">
           Preview. Python and JavaScript run in this browser. This is not an official student script.
+        </p>
+      ) : null}
+      {guard.titles.length > 0 && data.mode === "exam" ? (
+        <p className="border-b border-border bg-accent px-3 py-2 text-xs text-muted-foreground">
+          {guard.titles.join(" · ")}
+          {guard.microphoneOn ? " · Microphone is on" : ""}
+        </p>
+      ) : null}
+      {guard.tabWarning ? (
+        <p role="alert" className="border-b border-border bg-accent px-3 py-2 text-sm">
+          {guard.tabWarning}{" "}
+          <button type="button" className="font-medium text-primary" onClick={guard.dismissTab}>
+            Continue
+          </button>
         </p>
       ) : null}
       {error ? (

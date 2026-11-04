@@ -16,9 +16,11 @@ import {
   type SectionKey,
 } from "@/server/papers"
 import { assertPermission, roleHas } from "@/server/permissions"
+import type { SittingRules } from "@/lib/sitting"
 import { parseKolkata } from "@/lib/time"
 import { gradeSubmittedAttempt } from "@/server/services/grading"
 import { purgeExpiredScripts } from "@/server/services/retention"
+import { saveSittingRules } from "@/server/services/sitting"
 
 const generateSchema = z.object({
   classSectionId: z.uuid(),
@@ -597,7 +599,7 @@ export async function approveExam(actor: Actor, examId: string) {
   })
 }
 
-export async function openExam(actor: Actor, examId: string) {
+export async function openExam(actor: Actor, examId: string, rules?: SittingRules) {
   assertPermission(actor.role, "exam.open")
   const organization = await liveOrganization(actor)
   if (organization.status !== "ACTIVE") {
@@ -606,6 +608,7 @@ export async function openExam(actor: Actor, examId: string) {
       "Activate the school before opening an exam.",
     )
   }
+  if (rules) await saveSittingRules(actor, examId, rules)
   await openLiveExam(organization.id, examId, actor.userId, "exam.open")
 }
 
@@ -721,6 +724,7 @@ export async function scheduleExam(
   examId: string,
   openAt: string,
   closeAt: string,
+  rules?: SittingRules,
 ) {
   assertPermission(actor.role, "exam.open")
   const organization = await liveOrganization(actor)
@@ -745,7 +749,11 @@ export async function scheduleExam(
   await getDb().$transaction(async (tx) => {
     await tx.exam.update({
       where: { id: exam.id },
-      data: { scheduledOpenAt: opens, scheduledCloseAt: closes },
+      data: {
+        scheduledOpenAt: opens,
+        scheduledCloseAt: closes,
+        ...(rules ?? {}),
+      },
     })
     await writeAudit(tx, {
       organizationId: organization.id,
@@ -753,7 +761,11 @@ export async function scheduleExam(
       action: "exam.schedule",
       targetType: "exam",
       targetId: exam.id,
-      metadata: { openAt: opens.toISOString(), closeAt: closes.toISOString() },
+      metadata: {
+        openAt: opens.toISOString(),
+        closeAt: closes.toISOString(),
+        ...(rules ?? {}),
+      },
     })
   })
   if (opens <= new Date()) {
@@ -761,7 +773,9 @@ export async function scheduleExam(
       throw new AppError("VALIDATION", "Activate the school before opening an exam.")
     }
     await openLiveExam(organization.id, exam.id, actor.userId, "exam.open.scheduled")
+    return { opened: true }
   }
+  return { opened: false }
 }
 
 export async function sweepDueExams(now = new Date()) {

@@ -1,3 +1,5 @@
+import type { SittingRules } from "@/lib/sitting"
+
 export const LANGUAGES = [
   { id: "python", label: "Python 3", runnable: true },
   { id: "javascript", label: "JavaScript", runnable: true },
@@ -245,6 +247,7 @@ export type CodingWorkspaceData = {
   attemptId: string | null
   questions: CodingQuestion[]
   drafts: CodingDraft[]
+  sitting: SittingRules | null
 }
 
 export type CaseResult = {
