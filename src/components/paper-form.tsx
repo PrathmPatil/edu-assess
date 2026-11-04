@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { generatePaperAction } from "@/app/actions"
+import { byChapter } from "@/lib/chapters"
 import { ActionForm, Field, Select, SubmitButton } from "@/components/forms"
 import { Input } from "@/components/ui/input"
 
@@ -14,7 +15,7 @@ export function PaperForm({ offerings, topics }: { offerings: Offering[]; topics
   const [classSectionId, subjectId] = key.split("|")
   const programming = offerings.find((offering) => offering.subjectId === subjectId)?.subjectCode === "PROG"
   const visible = useMemo(
-    () => topics.filter((topic) => topic.subjectId === subjectId),
+    () => byChapter(topics.filter((topic) => topic.subjectId === subjectId)),
     [topics, subjectId],
   )
 

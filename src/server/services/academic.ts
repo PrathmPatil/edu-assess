@@ -1,5 +1,6 @@
 import type { Role } from "@prisma/client"
 import { z } from "zod"
+import { byChapter } from "@/lib/chapters"
 import type { Actor } from "@/server/actor"
 import { liveOrganization, requireOrg } from "@/server/actor"
 import { writeAudit } from "@/server/audit"
@@ -74,7 +75,6 @@ export async function getWorkspace(actor: Actor) {
       }),
       db.syllabusTopic.findMany({
         where: { organizationId },
-        orderBy: [{ chapter: "asc" }, { sortOrder: "asc" }],
       }),
       db.roleAssignment.findMany({
         where: {
@@ -103,7 +103,7 @@ export async function getWorkspace(actor: Actor) {
     subjects,
     offerings,
     enrollments,
-    topics,
+    topics: byChapter(topics),
     teachers: teachers.map((row) => row.user),
     students: students.map((row) => row.user),
     canManageAcademics: can(actor, "class.manage"),
@@ -666,10 +666,10 @@ export async function topicsForSubjects(actor: Actor, subjectIds: string[]) {
       throw new AppError("FORBIDDEN", "You do not teach this subject.")
     }
   }
-  return getDb().syllabusTopic.findMany({
+  const topics = await getDb().syllabusTopic.findMany({
     where: { organizationId, subjectId: { in: subjectIds } },
-    orderBy: [{ chapter: "asc" }, { sortOrder: "asc" }],
   })
+  return byChapter(topics)
 }
 
 export async function teacherOfferings(actor: Actor) {

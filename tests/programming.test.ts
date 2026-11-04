@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest"
+import { compareChapterLabels } from "@/lib/chapters"
 import type { Actor } from "@/server/actor"
 import { getDb } from "@/server/db"
 import { AppError } from "@/server/errors"
@@ -74,6 +75,10 @@ describe("programming catalog", () => {
     expect(programmingStem(factorial!)).toContain("Error")
     expect(programmingStem(palindrome!)).toContain("Ignore letter case and spaces")
     expect(programmingAnswerKey(factorial!)).toContain("ValueError")
+  })
+
+  it("lists chapter 10 after chapter 9", () => {
+    expect(["10", "2", "1", "9"].sort(compareChapterLabels)).toEqual(["1", "2", "9", "10"])
   })
 })
 
