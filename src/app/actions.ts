@@ -397,11 +397,11 @@ export async function saveAnswerAction(input: {
   }
 }
 
-export async function submitAttemptAction(attemptId: string, examId: string): Promise<ActionState> {
+export async function submitAttemptAction(attemptId: string): Promise<ActionState> {
   return runAction(async () => {
     const actor = await requireActor(["STUDENT"])
     await submitAttempt(actor, attemptId)
-    redirect(`/learn/exams/${examId}`)
+    redirect("/learn")
   })
 }
 

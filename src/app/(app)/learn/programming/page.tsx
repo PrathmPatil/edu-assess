@@ -37,7 +37,9 @@ async function LearnProgramming() {
                 <p className="text-sm text-muted-foreground">
                   {paper.classLabel} · {paper.totalMarks} marks · {paper.durationMinutes} min
                 </p>
-                <p className="mt-2 text-sm text-primary">Open the coding test</p>
+                <p className="mt-2 text-sm text-primary">
+                  {paper.submitted ? "Submitted. A teacher confirms the mark." : "Open the coding test"}
+                </p>
               </Link>
             </li>
           ))}

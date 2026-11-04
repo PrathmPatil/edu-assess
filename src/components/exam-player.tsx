@@ -82,7 +82,7 @@ export function ExamPlayer({
       if (left === 0 && !autoSubmitted.current) {
         autoSubmitted.current = true
         startSubmit(async () => {
-          const result = await submitAttemptAction(attemptId, examId)
+          const result = await submitAttemptAction(attemptId)
           if (result?.error) setError(result.error)
         })
       }
@@ -246,34 +246,35 @@ export function ExamPlayer({
           })}
         </section>
       ))}
-      {!locked ? (
-        confirming ? (
-          <div className="rounded-xl border border-border bg-accent p-4" role="region" aria-label="Confirm submission">
-            <p className="font-medium">Submit this paper?</p>
-            <p className="mt-1 text-sm text-muted-foreground">
+      {!locked && !confirming ? (
+        <Button type="button" className="h-10" onClick={() => setConfirming(true)}>
+          Review and submit
+        </Button>
+      ) : null}
+      {confirming && !locked ? (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-background/80 p-4" role="dialog" aria-modal="true" aria-labelledby="submit-title">
+          <div className="w-full max-w-md space-y-3 rounded-xl border border-border bg-card p-5">
+            <h2 id="submit-title" className="font-heading text-2xl">Submit this paper?</h2>
+            <p className="text-sm leading-6 text-muted-foreground">
               {blank === 0
-                ? "Every question has an answer. You cannot change the script after this."
-                : `${blank} ${blank === 1 ? "question is" : "questions are"} still blank. You cannot change the script after this.`}
+                ? "Every question has an answer. You cannot change the script after this, and you leave this page."
+                : `${blank} ${blank === 1 ? "question is" : "questions are"} still blank. You cannot change the script after this, and you leave this page.`}
             </p>
-            <div className="mt-3 flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" className="h-10" disabled={submitting} onClick={() => setConfirming(false)}>
+                Go back
+              </Button>
               <Button type="button" className="h-10" disabled={submitting} onClick={() => {
                 startSubmit(async () => {
-                  const result = await submitAttemptAction(attemptId, examId)
+                  const result = await submitAttemptAction(attemptId)
                   if (result?.error) setError(result.error)
                 })
               }}>
                 {submitting ? "Submitting…" : "Submit paper"}
               </Button>
-              <Button type="button" variant="outline" className="h-10" onClick={() => setConfirming(false)}>
-                Go back
-              </Button>
             </div>
           </div>
-        ) : (
-          <Button type="button" className="h-10" onClick={() => setConfirming(true)}>
-            Review and submit
-          </Button>
-        )
+        </div>
       ) : null}
     </div>
   )

@@ -1,6 +1,7 @@
 "use client"
 
 import { BackLink } from "@/components/back-link"
+import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import { CodeEditor } from "@/components/code-editor"
 import { useSittingGuard } from "@/components/sitting-guard"
@@ -40,6 +41,7 @@ function clockLabel(seconds: number) {
 }
 
 export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData; exitHref: string }) {
+  const router = useRouter()
   const [index, setIndex] = useState(0)
   const [slots, setSlots] = useState<Slot[]>(() =>
     data.questions.map((question) => filesFor(question, data.drafts.find((draft) => draft.examQuestionId === question.examQuestionId))),
@@ -178,7 +180,6 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
   }
 
   async function finish() {
-    setConfirming(false)
     setRunning(true)
     setError("")
     const rows: { title: string; passed: number; total: number }[] = []
@@ -198,6 +199,7 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
       }
       setSummary(rows)
       if (data.mode === "preview") {
+        setConfirming(false)
         setNotice("Checked in this browser. A preview does not submit a student's paper.")
         return
       }
@@ -219,11 +221,12 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
         return
       }
       setLocked(true)
-      setNotice(
-        body?.official
-          ? "Paper submitted. A teacher confirms the mark. Results appear after the school publishes them."
-          : "Practice submitted. The case check is not the official mark.",
-      )
+      setConfirming(false)
+      if (data.mode === "exam") {
+        router.push(exitHref)
+        return
+      }
+      setNotice("Practice submitted. The case check is not the official mark.")
     } catch {
       setError("The server did not receive that submission.")
     } finally {
@@ -232,6 +235,17 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
   }
 
   const guard = useSittingGuard(data.examId, data.sitting, data.mode === "exam" && !locked)
+  if (data.mode === "exam" && locked) {
+    return (
+      <div className="mx-auto max-w-lg space-y-4 py-10">
+        <h1 className="font-heading text-3xl">Paper submitted</h1>
+        <p className="text-sm leading-6 text-muted-foreground">
+          {data.title} is with your teacher. You cannot change the answers. Results appear after the school publishes them.
+        </p>
+        <BackLink href={exitHref}>Back</BackLink>
+      </div>
+    )
+  }
   if (!question || !slot) return null
   const hiddenCount = question.cases.filter((item) => item.hidden).length
 
@@ -460,21 +474,31 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
       </div>
 
       {confirming ? (
-        <div className="border-t border-border bg-accent px-3 py-3 text-sm">
-          <p>
-            {data.mode === "preview"
-              ? "Check every question in this browser. This does not submit a student's paper."
-              : data.mode === "exam"
-                ? "Submit the paper? You cannot change it after this. A teacher confirms the official mark."
-                : "Finish this practice? The case check is stored, and it is not the official mark."}
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => setConfirming(false)}>
-              Cancel
-            </Button>
-            <Button type="button" onClick={() => void finish()} disabled={running}>
-              {running ? "Checking…" : data.mode === "preview" ? "Check all" : "Submit paper"}
-            </Button>
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-background/80 p-4" role="dialog" aria-modal="true" aria-labelledby="submit-title">
+          <div className="w-full max-w-md space-y-3 rounded-xl border border-border bg-card p-5">
+            <h2 id="submit-title" className="font-heading text-2xl">
+              {data.mode === "preview" ? "Check every question?" : "Submit this paper?"}
+            </h2>
+            <p className="text-sm leading-6 text-muted-foreground">
+              {data.mode === "preview"
+                ? "This checks the cases in this browser. It does not submit a student's paper."
+                : data.mode === "exam"
+                  ? "You cannot change your answers after this. A teacher confirms the official mark, and you leave this page."
+                  : "The case check is stored. It is not the official mark."}
+            </p>
+            {error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={() => setConfirming(false)} disabled={running}>
+                Go back
+              </Button>
+              <Button type="button" onClick={() => void finish()} disabled={running}>
+                {running ? "Submitting…" : data.mode === "preview" ? "Check all" : "Submit paper"}
+              </Button>
+            </div>
           </div>
         </div>
       ) : null}

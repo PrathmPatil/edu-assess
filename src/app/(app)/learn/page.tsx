@@ -37,6 +37,7 @@ async function LearnHome() {
                   <p className="font-medium">{paper.title}</p>
                   <p className="text-sm text-muted-foreground">
                     {paper.classLabel} · coding test · {paper.totalMarks} marks
+                    {paper.submitted ? " · Submitted" : ""}
                   </p>
                 </Link>
               </li>

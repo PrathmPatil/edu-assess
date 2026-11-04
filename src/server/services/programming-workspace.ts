@@ -126,6 +126,21 @@ export async function listStudentProgramming(actor: Actor) {
     include: { subject: true, classSection: true },
     orderBy: { title: "asc" },
   })
+  const attempts = exams.length
+    ? await getDb().examAttempt.findMany({
+        where: {
+          organizationId,
+          studentId: actor.userId,
+          examId: { in: exams.map((exam) => exam.id) },
+        },
+        select: { examId: true, status: true },
+      })
+    : []
+  const submittedIds = new Set(
+    attempts
+      .filter((attempt) => attempt.status === "SUBMITTED" || attempt.status === "GRADED")
+      .map((attempt) => attempt.examId),
+  )
   return exams.map((exam) => ({
     examId: exam.id,
     title: exam.title,
@@ -133,6 +148,7 @@ export async function listStudentProgramming(actor: Actor) {
     totalMarks: exam.totalMarks,
     durationMinutes: exam.durationMinutes,
     status: exam.status,
+    submitted: submittedIds.has(exam.id),
   }))
 }
 
