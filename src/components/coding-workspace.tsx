@@ -44,22 +44,27 @@ function filesFor(question: CodingQuestion, saved?: { language: LanguageId; file
 
 type QuestionStatus = "unchecked" | "checked" | "submitted"
 
-const STATUS_ROW: Record<QuestionStatus, string> = {
-  unchecked: "bg-stone-100 text-stone-800",
-  checked: "bg-sky-100 text-sky-950",
-  submitted: "bg-emerald-100 text-emerald-950",
+const STATUS_TILE: Record<QuestionStatus, string> = {
+  unchecked: "border-[#e4e4e4] bg-white text-[#4b4b4b]",
+  checked: "border-[#d5e4f0] bg-[#f4f8fb] text-[#3c4a58]",
+  submitted: "border-[#d3ebc8] bg-[#f3fbf0] text-[#3d4f3a]",
 }
 
-const STATUS_DOT: Record<QuestionStatus, string> = {
-  unchecked: "bg-stone-400",
-  checked: "bg-sky-600",
-  submitted: "bg-emerald-600",
+const STATUS_SWATCH: Record<QuestionStatus, string> = {
+  unchecked: "border-[#e4e4e4] bg-white",
+  checked: "border-[#d5e4f0] bg-[#f4f8fb]",
+  submitted: "border-[#d3ebc8] bg-[#e7f6df]",
 }
 
 const STATUS_LABEL: Record<QuestionStatus, string> = {
   unchecked: "Unchecked",
   checked: "Checked",
   submitted: "Submitted",
+}
+
+function questionTileClass(status: QuestionStatus, active: boolean) {
+  if (active) return "border-[#b7d7a4] bg-[#e7f6df] text-[#243024]"
+  return STATUS_TILE[status]
 }
 
 function dashboardFor(exitHref: string) {
@@ -416,22 +421,29 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
         </p>
       ) : null}
 
-      <div className="flex gap-1 overflow-x-auto border-b border-border px-2 py-2 lg:hidden">
-        {data.questions.map((item, itemIndex) => (
-          <button
-            key={item.examQuestionId}
-            type="button"
-            onClick={() => {
-              setCustom("")
-              setCustomOutput("")
-              setIndex(itemIndex)
-            }}
-            title={STATUS_LABEL[questionStatus(item.examQuestionId)]}
-            className={`shrink-0 rounded-md px-2 py-1 font-mono text-xs ${STATUS_ROW[questionStatus(item.examQuestionId)]} ${itemIndex === index ? "ring-2 ring-foreground" : ""}`}
-          >
-            Q{item.number}
-          </button>
-        ))}
+      <div className="border-b border-border px-3 py-3 lg:hidden">
+        <div className="grid grid-cols-5 gap-2">
+          {data.questions.map((item, itemIndex) => {
+            const status = questionStatus(item.examQuestionId)
+            return (
+              <button
+                key={item.examQuestionId}
+                type="button"
+                title={STATUS_LABEL[status]}
+                aria-label={`Question ${item.number}, ${STATUS_LABEL[status]}`}
+                aria-current={itemIndex === index ? "true" : undefined}
+                onClick={() => {
+                  setCustom("")
+                  setCustomOutput("")
+                  setIndex(itemIndex)
+                }}
+                className={`flex h-10 items-center justify-center rounded-lg border text-sm ${questionTileClass(status, itemIndex === index)}`}
+              >
+                {item.number}
+              </button>
+            )
+          })}
+        </div>
       </div>
       <div className="flex border-b border-border lg:hidden">
         <button type="button" onClick={() => setPanel("problem")} className={`flex-1 py-2 text-sm ${panel === "problem" ? "border-b-2 border-primary font-medium" : ""}`}>
@@ -443,40 +455,38 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
       </div>
 
       <div className="grid min-h-0 flex-1 lg:grid-cols-[12.5rem_minmax(0,1fr)_minmax(0,1.05fr)]">
-        <aside className="hidden overflow-y-auto border-r border-border p-2 lg:block">
-          <p className="px-2 pb-2 text-xs font-medium text-muted-foreground">Questions</p>
-          <ul className="mb-2 space-y-1 px-2 text-[11px] text-muted-foreground">
+        <aside className="hidden overflow-y-auto border-r border-border bg-[#fbfbfb] p-3 lg:block">
+          <p className="pb-2 text-xs font-medium text-[#8a8a8a]">Questions</p>
+          <div className="grid grid-cols-4 gap-2">
+            {data.questions.map((item, itemIndex) => {
+              const status = questionStatus(item.examQuestionId)
+              return (
+                <button
+                  key={item.examQuestionId}
+                  type="button"
+                  title={STATUS_LABEL[status]}
+                  aria-label={`Question ${item.number}, ${STATUS_LABEL[status]}`}
+                  aria-current={itemIndex === index ? "true" : undefined}
+                  onClick={() => {
+                    setCustom("")
+                    setCustomOutput("")
+                    setIndex(itemIndex)
+                  }}
+                  className={`flex h-10 items-center justify-center rounded-lg border text-sm ${questionTileClass(status, itemIndex === index)}`}
+                >
+                  {item.number}
+                </button>
+              )
+            })}
+          </div>
+          <ul className="mt-3 space-y-1 text-[11px] text-[#8a8a8a]">
             {(["unchecked", "checked", "submitted"] as const).map((status) => (
               <li key={status} className="flex items-center gap-2">
-                <span className={`size-2 rounded-full ${STATUS_DOT[status]}`} />
+                <span className={`size-3 rounded border ${STATUS_SWATCH[status]}`} />
                 {STATUS_LABEL[status]}
               </li>
             ))}
           </ul>
-          <ol className="space-y-1">
-            {data.questions.map((item, itemIndex) => {
-              const status = questionStatus(item.examQuestionId)
-              return (
-                <li key={item.examQuestionId}>
-                  <button
-                    type="button"
-                    title={STATUS_LABEL[status]}
-                    aria-label={`Question ${item.number}, ${STATUS_LABEL[status]}`}
-                    onClick={() => {
-                      setCustom("")
-                      setCustomOutput("")
-                      setIndex(itemIndex)
-                    }}
-                    className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm ${STATUS_ROW[status]} ${itemIndex === index ? "ring-2 ring-foreground" : ""}`}
-                  >
-                    <span className={`size-2 shrink-0 rounded-full ${STATUS_DOT[status]}`} />
-                    <span className="truncate">Q{item.number}</span>
-                    <span className="ml-auto text-xs tabular-nums">{item.marks}</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ol>
         </aside>
 
         <section className={`${panel === "problem" ? "flex" : "hidden lg:flex"} min-h-0 flex-col overflow-y-auto border-r border-border p-4`}>
