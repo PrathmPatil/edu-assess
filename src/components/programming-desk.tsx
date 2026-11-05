@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { ProgrammingQuestionCard } from "@/components/programming-question-card"
 import { RecordFilters } from "@/components/record-filters"
 import { SetProgrammingForm } from "@/components/set-programming-form"
 import { StatusPill } from "@/components/status-pill"
@@ -89,60 +90,24 @@ export function ProgrammingDeskView({
 
       <section className="space-y-4">
         <h2 className="font-heading text-2xl">Questions</h2>
+        <p className="text-sm text-muted-foreground">Titles only. Open one to read the prompt, cases, and sample.</p>
         <RecordFilters
           placeholder="Question title or prompt"
+          listClassName="space-y-2"
           items={desk.questions.map((question, index) => ({
             id: question.chapter,
             text: `${question.title} ${question.prompt} ${question.rule}`,
             content: (
-          <li>
-            <article id={`question-${question.chapter}`} className="scroll-mt-20 rounded-xl border border-border bg-card p-4">
-            <p className="text-xs text-muted-foreground">
-              Question {index + 1} · {PROGRAMMING_MARKS} marks
-            </p>
-            <h3 className="mt-1 font-heading text-xl">{question.title}</h3>
-            <p className="mt-2 text-sm leading-6">{question.prompt}</p>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">{question.rule}</p>
-            <div className="mt-4">
-              <h4 className="text-sm font-medium">Examples</h4>
-              <ul className="mt-1 space-y-1 text-sm">
-                {question.examples.map((row) => (
-                  <li key={`${row.input}-${row.expected}`}>
-                    Input <span className="font-mono">{row.input}</span> → <span className="font-mono">{row.expected}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="mt-4">
-              <h4 className="text-sm font-medium">Cases</h4>
-              <div className="mt-2 overflow-x-auto">
-                <table className="w-full min-w-[16rem] text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-xs text-muted-foreground">
-                      <th className="py-2 pr-4 font-medium">Input</th>
-                      <th className="py-2 font-medium">Expected</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {question.cases.map((row) => (
-                      <tr key={`${question.chapter}-${row.input}-${row.expected}`} className="border-b border-border/70">
-                        <td className="py-2 pr-4 font-mono">{row.input}</td>
-                        <td className="py-2 font-mono">{row.expected}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-            {showSamples ? (
-              <div className="mt-4">
-                <h4 className="text-sm font-medium">Sample program</h4>
-                <p className="mt-1 text-xs text-muted-foreground">Python reference stored as the answer key. It is not executed.</p>
-                <pre className="mt-2 overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs leading-5">{question.sample}</pre>
-              </div>
-            ) : null}
-            </article>
-          </li>
+              <ProgrammingQuestionCard
+                index={index + 1}
+                marks={PROGRAMMING_MARKS}
+                title={question.title}
+                prompt={question.prompt}
+                rule={question.rule}
+                examples={question.examples}
+                cases={question.cases}
+                sample={showSamples ? question.sample : undefined}
+              />
             ),
           }))}
         />
