@@ -3,12 +3,12 @@ import Link from "next/link"
 import { BackLink } from "@/components/back-link"
 import {
   approveAction,
-  cancelExamAction,
   closeExamAction,
   publishAction,
   reopenAttemptAction,
   returnPaperAction,
 } from "@/app/actions"
+import { CancelExam } from "@/components/cancel-exam"
 import { ActionForm, Field, SubmitButton } from "@/components/forms"
 import { PaperSheet } from "@/components/paper-sheet"
 import { SittingOpenPanel } from "@/components/sitting-open-panel"
@@ -42,7 +42,7 @@ async function ControlExam({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className="space-y-6">
       <BackLink href="/control">Back to the exam board</BackLink>
-      <div className="print:hidden">
+      <div className="print:hidden space-y-4">
         <ExamActions
           status={exam.status}
           examId={exam.id}
@@ -50,6 +50,9 @@ async function ControlExam({ params }: { params: Promise<{ id: string }> }) {
           roster={roster}
           sitting={sittingFromRecord(exam)}
         />
+        {exam.status === "DRAFT" || exam.status === "IN_REVIEW" || exam.status === "APPROVED" ? (
+          <CancelExam examId={exam.id} />
+        ) : null}
       </div>
       <PaperSheet
         exam={exam}
@@ -137,17 +140,6 @@ function ExamActions({
             <Textarea name="reason" required minLength={8} className="min-h-20" />
           </Field>
           <SubmitButton pendingLabel="Publishing…">Publish results</SubmitButton>
-        </ActionForm>
-      ) : null}
-      {status === "DRAFT" || status === "IN_REVIEW" || status === "APPROVED" ? (
-        <ActionForm action={cancelExamAction} className="grid max-w-lg gap-3">
-          <input type="hidden" name="examId" value={examId} />
-          <Field label="Reason for cancelling" hint="At least 8 characters. A live exam has to be closed, not cancelled.">
-            <Textarea name="reason" required minLength={8} className="min-h-16" />
-          </Field>
-          <SubmitButton variant="destructive" pendingLabel="Cancelling…">
-            Cancel exam
-          </SubmitButton>
         </ActionForm>
       ) : null}
       {status === "PUBLISHED" ? (
