@@ -17,7 +17,15 @@ import {
 } from "@/server/papers"
 import { assertPermission, roleHas } from "@/server/permissions"
 import type { SittingRules } from "@/lib/sitting"
+import { formatWhen } from "@/lib/format"
 import { parseKolkata } from "@/lib/time"
+import {
+  controllerExamHref,
+  notifyPaperEvent,
+  studentExamHref,
+  studentResultHref,
+  teacherPaperHref,
+} from "@/server/services/notifications"
 import { gradeSubmittedAttempt } from "@/server/services/grading"
 import { purgeExpiredScripts } from "@/server/services/retention"
 import { generateProgrammingDraft } from "@/server/services/programming"
@@ -547,6 +555,19 @@ export async function submitForReview(actor: Actor, examId: string) {
       targetType: "exam",
       targetId: exam.id,
     })
+    await notifyPaperEvent(tx, exam, {
+      kind: "paper.submitted",
+      teachers: {
+        title: "Sent for approval",
+        body: `${exam.title} is with the examination controller.`,
+        href: teacherPaperHref(exam.id),
+      },
+      controllers: {
+        title: "Paper waiting for approval",
+        body: `${exam.title} is ready for you to approve.`,
+        href: controllerExamHref(exam.id),
+      },
+    })
   })
 }
 
@@ -558,9 +579,19 @@ export async function withdrawToDraft(actor: Actor, examId: string) {
   if (exam.status !== "IN_REVIEW") {
     throw new AppError("VALIDATION", "Only a paper in review can be withdrawn.")
   }
-  await getDb().exam.update({
-    where: { id: exam.id },
-    data: { status: "DRAFT" },
+  await getDb().$transaction(async (tx) => {
+    await tx.exam.update({
+      where: { id: exam.id },
+      data: { status: "DRAFT" },
+    })
+    await notifyPaperEvent(tx, exam, {
+      kind: "paper.withdrawn",
+      controllers: {
+        title: "Paper withdrawn",
+        body: `${exam.title} is a draft again.`,
+        href: controllerExamHref(exam.id),
+      },
+    })
   })
 }
 
@@ -583,6 +614,14 @@ export async function returnToTeacher(actor: Actor, examId: string, reason: stri
       targetType: "exam",
       targetId: exam.id,
       reason: reason.trim(),
+    })
+    await notifyPaperEvent(tx, exam, {
+      kind: "paper.returned",
+      teachers: {
+        title: "Paper returned",
+        body: `${exam.title} needs changes. ${reason.trim()}`,
+        href: teacherPaperHref(exam.id),
+      },
     })
   })
 }
@@ -613,6 +652,19 @@ export async function approveExam(actor: Actor, examId: string) {
       action: "paper.approve",
       targetType: "exam",
       targetId: exam.id,
+    })
+    await notifyPaperEvent(tx, exam, {
+      kind: "paper.approved",
+      teachers: {
+        title: "Paper approved",
+        body: `${exam.title} is approved. Students receive it when the examination controller opens the sitting.`,
+        href: teacherPaperHref(exam.id),
+      },
+      controllers: {
+        title: "Paper approved",
+        body: `${exam.title} is frozen. Schedule the sitting, or open it for the class.`,
+        href: controllerExamHref(exam.id),
+      },
     })
   })
 }
@@ -678,6 +730,19 @@ export async function openLiveExam(
       targetId: exam.id,
       metadata: { assigned: enrollments.length },
     })
+    await notifyPaperEvent(tx, exam, {
+      kind: "exam.opened",
+      teachers: {
+        title: "Exam is open",
+        body: `${exam.title} is open for the class.`,
+        href: teacherPaperHref(exam.id),
+      },
+      students: {
+        title: "Exam is open",
+        body: `${exam.title} is open. You can start it now.`,
+        href: studentExamHref(exam.id),
+      },
+    })
   })
   return true
 }
@@ -733,6 +798,19 @@ export async function closeLiveExam(
       targetType: "exam",
       targetId: exam.id,
     })
+    await notifyPaperEvent(tx, exam, {
+      kind: "exam.closed",
+      teachers: {
+        title: "Exam closed",
+        body: `${exam.title} is closed. Confirm marks before results are released.`,
+        href: teacherPaperHref(exam.id),
+      },
+      students: {
+        title: "Exam closed",
+        body: `${exam.title} is closed. Results stay hidden until they are published.`,
+        href: "/learn",
+      },
+    })
   })
   return true
 }
@@ -764,6 +842,7 @@ export async function scheduleExam(
   if (exam.status !== "APPROVED") {
     throw new AppError("VALIDATION", "Approve the paper before scheduling it.")
   }
+  const now = new Date()
   await getDb().$transaction(async (tx) => {
     await tx.exam.update({
       where: { id: exam.id },
@@ -785,8 +864,23 @@ export async function scheduleExam(
         ...(rules ?? {}),
       },
     })
+    if (opens > now) {
+      await notifyPaperEvent(tx, exam, {
+        kind: "exam.scheduled",
+        teachers: {
+          title: "Sitting scheduled",
+          body: `${exam.title} opens ${formatWhen(opens)} and closes ${formatWhen(closes)}.`,
+          href: teacherPaperHref(exam.id),
+        },
+        students: {
+          title: "Exam scheduled",
+          body: `${exam.title} opens ${formatWhen(opens)}. You can start it then.`,
+          href: "/learn",
+        },
+      })
+    }
   })
-  if (opens <= new Date()) {
+  if (opens <= now) {
     if (organization.status !== "ACTIVE") {
       throw new AppError("VALIDATION", "Activate the school before opening an exam.")
     }
@@ -974,6 +1068,19 @@ export async function cancelExam(actor: Actor, examId: string, reason: string) {
       targetId: exam.id,
       reason: reason.trim(),
     })
+    await notifyPaperEvent(tx, exam, {
+      kind: "exam.cancelled",
+      teachers: {
+        title: "Paper cancelled",
+        body: `${exam.title} was cancelled. ${reason.trim()}`,
+        href: teacherPaperHref(exam.id),
+      },
+      students: {
+        title: "Exam cancelled",
+        body: `${exam.title} will not be held. ${reason.trim()}`,
+        href: "/learn",
+      },
+    })
   })
 }
 
@@ -1023,6 +1130,19 @@ export async function publishResults(
       targetType: "exam",
       targetId: exam.id,
       reason: reason.trim(),
+    })
+    await notifyPaperEvent(tx, exam, {
+      kind: "result.published",
+      teachers: {
+        title: "Results published",
+        body: `${exam.title} results are released.`,
+        href: `/teach/papers/${exam.id}/results`,
+      },
+      students: {
+        title: "Results published",
+        body: `Your result for ${exam.title} is available.`,
+        href: studentResultHref(exam.id),
+      },
     })
   })
 }

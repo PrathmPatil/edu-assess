@@ -23,7 +23,7 @@ async function ControlHome() {
       <div>
         <h1 className="font-heading text-3xl">Exam board</h1>
         <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-          Approve a paper to freeze it, open it for the class, and publish results only after every submitted script has a confirmed mark.
+          A teacher generates the paper and submits it. You approve it, then open it now or on a schedule. The teacher and that class are notified. Publish results only after every submitted script has a confirmed mark.
         </p>
       </div>
       {queue.length > 0 ? (

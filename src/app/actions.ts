@@ -36,6 +36,7 @@ import { redactStudentScripts } from "@/server/services/privacy"
 import { createPractical, reviewPractical, submitPractical } from "@/server/services/practicals"
 import { importSyllabus } from "@/server/services/syllabus"
 import { approveViva, createViva, saveVivaAnswer, submitViva } from "@/server/services/viva"
+import { markNotificationsRead, openNotification } from "@/server/services/notifications"
 import {
   approveExam,
   cancelExam,
@@ -297,7 +298,7 @@ export async function submitReviewAction(_state: ActionState, formData: FormData
   return done(async () => {
     const actor = await requireActor()
     await submitForReview(actor, field(formData, "examId"))
-  }, "Sent for review.")
+  }, "Sent for approval. The examination controller has been notified.")
 }
 
 export async function withdrawAction(_state: ActionState, formData: FormData): Promise<ActionState> {
@@ -311,14 +312,14 @@ export async function returnPaperAction(_state: ActionState, formData: FormData)
   return done(async () => {
     const actor = await requireActor()
     await returnToTeacher(actor, field(formData, "examId"), field(formData, "reason"))
-  }, "Returned to the teacher.")
+  }, "Returned to the teacher. They have been notified.")
 }
 
 export async function approveAction(_state: ActionState, formData: FormData): Promise<ActionState> {
   return done(async () => {
     const actor = await requireActor()
     await approveExam(actor, field(formData, "examId"))
-  }, "Paper approved. Question versions are frozen.")
+  }, "Paper approved. Schedule the sitting or open it for the class. The teacher has been notified.")
 }
 
 export async function openExamAction(_state: ActionState, formData: FormData): Promise<ActionState> {
@@ -519,4 +520,23 @@ export async function reviewPracticalAction(_state: ActionState, formData: FormD
     const actor = await requireActor()
     await reviewPractical(actor, field(formData, "submissionId"), field(formData, "note"))
   }, "Review saved.")
+}
+
+export async function openNotificationAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const actor = await requireActor()
+    const href = await openNotification(actor, field(formData, "id"))
+    revalidatePath("/notifications")
+    redirect(href)
+  })
+}
+
+export async function markNotificationsReadAction(state: ActionState, formData: FormData): Promise<ActionState> {
+  void state
+  void formData
+  return done(async () => {
+    const actor = await requireActor()
+    await markNotificationsRead(actor)
+    revalidatePath("/notifications")
+  }, "Notices marked as read.")
 }

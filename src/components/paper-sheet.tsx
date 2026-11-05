@@ -11,6 +11,7 @@ import { StatusPill } from "@/components/status-pill"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { classLabel } from "@/lib/labels"
+import { PaperFlow } from "@/components/paper-flow"
 import { questionTypeLabel, type AuthoringExam } from "@/server/services/exams"
 
 function engineName(meta: unknown) {
@@ -86,6 +87,8 @@ export function PaperSheet({
           </ul>
         </div>
       ) : null}
+
+      <PaperFlow status={exam.status} scheduled={Boolean(exam.scheduledOpenAt)} />
 
       {exam.instructions ? (
         <p className="text-sm leading-6 text-muted-foreground">{exam.instructions}</p>

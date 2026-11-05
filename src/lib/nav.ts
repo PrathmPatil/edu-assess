@@ -1,4 +1,4 @@
-export function linksFor(
+function workspaceLinks(
   role: string,
   flags: { viva?: boolean; practicals?: boolean; parent?: boolean } = {},
 ) {
@@ -88,4 +88,11 @@ export function linksFor(
     default:
       return []
   }
+}
+
+export function linksFor(
+  role: string,
+  flags: { viva?: boolean; practicals?: boolean; parent?: boolean } = {},
+) {
+  return [...workspaceLinks(role, flags), { href: "/notifications", label: "Notifications" }]
 }

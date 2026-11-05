@@ -1,5 +1,6 @@
 import { Suspense } from "react"
 import { BackLink } from "@/components/back-link"
+import { PaperFlow } from "@/components/paper-flow"
 import { PaperForm } from "@/components/paper-form"
 import { classLabel } from "@/lib/labels"
 import { requireActor } from "@/server/auth"
@@ -27,9 +28,10 @@ async function NewPaper() {
         <BackLink href="/teach">Back to today</BackLink>
         <h1 className="mt-2 font-heading text-3xl">New paper</h1>
         <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-          The draft is yours to edit. It is not an exam until the examination controller approves it.
+          Generate the draft, then submit it. The examination controller approves it and opens it for the class on the scheduled sitting.
         </p>
       </div>
+      <PaperFlow status="NEW" />
       {roleHas(actor.role, "paper.generate") ? (
         <PaperForm
           offerings={offerings.map((row) => ({

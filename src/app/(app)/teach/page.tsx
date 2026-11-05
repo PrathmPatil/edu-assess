@@ -30,7 +30,7 @@ async function TeachHome() {
       <div>
         <h1 className="font-heading text-3xl">Today</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Classes assigned to you, the papers on them, and scripts waiting for a confirmed mark.
+          Generate a paper, submit it for approval, and the examination controller opens it for the class. You are notified at each step.
         </p>
       </div>
       <Link href="/teach/grading" className="block rounded-xl border border-border bg-card px-4 py-3 hover:bg-accent">

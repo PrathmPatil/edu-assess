@@ -35,6 +35,7 @@ export async function emptyDatabase() {
   await db.subject.deleteMany()
   await db.academicYear.deleteMany()
   await db.programmingDraft.deleteMany()
+  await db.notification.deleteMany()
   await db.requestLog.deleteMany()
   await db.session.deleteMany()
   await db.roleAssignment.deleteMany()

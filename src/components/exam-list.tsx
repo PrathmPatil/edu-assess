@@ -4,6 +4,29 @@ import { StatusPill } from "@/components/status-pill"
 import { formatWhen } from "@/lib/format"
 import { EXAM_STATUS_LABEL, classLabel } from "@/lib/labels"
 
+function nextFor(exam: { status: string; scheduledOpenAt?: Date | null }) {
+  switch (exam.status) {
+    case "DRAFT":
+      return "Next: the teacher submits it for approval."
+    case "IN_REVIEW":
+      return "Next: the examination controller approves it."
+    case "APPROVED":
+      return exam.scheduledOpenAt
+        ? "Next: students can start it when the sitting opens."
+        : "Next: the controller opens it now, or schedules the sitting."
+    case "LIVE":
+      return "The class can sit this now."
+    case "CLOSED":
+      return "Closed. Results stay hidden until they are published."
+    case "PUBLISHED":
+      return "Results are published."
+    case "CANCELLED":
+      return "Cancelled before it went live."
+    default:
+      return ""
+  }
+}
+
 export function ExamList({
   exams,
   hrefFor,
@@ -55,6 +78,7 @@ export function ExamList({
               <StatusPill value={exam.status} />
             </div>
             <p className="mt-2 text-sm text-muted-foreground">{extra}</p>
+            <p className="mt-1 text-sm">{nextFor(exam)}</p>
           </>
         )
         return {

@@ -76,7 +76,7 @@ export function SittingOpenPanel({ examId, initial }: { examId: string; initial:
       <div>
         <h3 className="font-medium">Sitting access</h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Choose what students must accept before the clock starts. These stay fixed once the exam is live.
+          Open the exam now, or set when the class can sit it. The subject teacher and the students in that class are notified either way. These checks stay fixed once the exam is live.
         </p>
       </div>
       <div className="grid gap-2">

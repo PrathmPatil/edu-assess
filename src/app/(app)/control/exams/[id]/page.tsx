@@ -94,7 +94,7 @@ function ExamActions({
         <div className="grid gap-4 md:grid-cols-2">
           <ActionForm action={approveAction} className="grid gap-3">
             <input type="hidden" name="examId" value={examId} />
-            <p className="text-sm">Approving freezes every question version on this paper.</p>
+            <p className="text-sm">Approving freezes the questions and tells the teacher. Students are told when you open or schedule the sitting.</p>
             <SubmitButton pendingLabel="Approving…">Approve paper</SubmitButton>
           </ActionForm>
           <ActionForm action={returnPaperAction} className="grid gap-3">

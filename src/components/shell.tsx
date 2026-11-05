@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { Bell } from "lucide-react"
 import { redirect } from "next/navigation"
 import { Suspense } from "react"
 import { MobileNav, SideNav } from "@/components/nav"
@@ -10,6 +11,7 @@ import { sweepDueExams } from "@/server/services/exams"
 import { listActiveRoles } from "@/server/session"
 import { ROLE_LABEL, homeForRole } from "@/lib/labels"
 import { linksFor } from "@/lib/nav"
+import { unreadCount } from "@/server/services/notifications"
 
 export function WorkspaceFallback() {
   return (
@@ -23,7 +25,7 @@ export async function Workspace({ children }: { children: React.ReactNode }) {
   const actor = await getActor()
   if (!actor) redirect("/login")
   await sweepDueExams()
-  const [organization, roles, settings] = await Promise.all([
+  const [organization, roles, settings, unread] = await Promise.all([
     actor.organizationId
       ? getDb().organization.findUnique({ where: { id: actor.organizationId } })
       : Promise.resolve(null),
@@ -31,6 +33,7 @@ export async function Workspace({ children }: { children: React.ReactNode }) {
     actor.organizationId
       ? getDb().organizationSettings.findUnique({ where: { organizationId: actor.organizationId } })
       : Promise.resolve(null),
+    unreadCount(actor),
   ])
   const items = linksFor(actor.role, {
     viva: settings?.vivaEnabled ?? false,
@@ -63,6 +66,17 @@ export async function Workspace({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <Link
+              href="/notifications"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-muted"
+              aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+            >
+              <Bell className="size-4 sm:hidden" />
+              <span className="hidden sm:inline">Notifications</span>
+              {unread > 0 ? (
+                <span className="rounded-full bg-primary px-2 text-xs text-primary-foreground">{unread}</span>
+              ) : null}
+            </Link>
             {roles.length > 1 && current ? (
               <ActionForm action={switchRoleAction} className="hidden items-center gap-2 sm:flex">
                 <Select name="assignmentId" defaultValue={current.id} aria-label="Active role">
