@@ -3,6 +3,7 @@ import { Suspense } from "react"
 import { createPracticalAction } from "@/app/actions"
 import { ActionForm, Field, SubmitButton } from "@/components/forms"
 import { OfferingPicker } from "@/components/offering-picker"
+import { RecordFilters } from "@/components/record-filters"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { classLabel } from "@/lib/labels"
@@ -51,18 +52,30 @@ async function Practicals() {
       {tasks.length === 0 ? (
         <p className="text-sm text-muted-foreground">No practical is set.</p>
       ) : (
-        <ul className="space-y-2">
-          {tasks.map((task) => (
-            <li key={task.id} className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
-              <Link href={`/teach/practicals/${task.id}`} className="font-medium">
-                {task.title}
-              </Link>
-              <p className="text-muted-foreground">
-                {task.subject.name} · {classLabel(task.classSection.gradeLabel, task.classSection.division)} · {task.submissions.length} submissions
-              </p>
-            </li>
-          ))}
-        </ul>
+        <RecordFilters
+          groupLabel="Subject"
+          placeholder="Practical or class"
+          listClassName="space-y-2"
+          items={tasks.map((task) => {
+            const label = classLabel(task.classSection.gradeLabel, task.classSection.division)
+            return {
+              id: task.id,
+              text: `${task.title} ${task.subject.name} ${label}`,
+              group: task.subject.name,
+              status: task.submissions.length > 0 ? "Has submissions" : "No submissions",
+              content: (
+                <li className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
+                  <Link href={`/teach/practicals/${task.id}`} className="font-medium">
+                    {task.title}
+                  </Link>
+                  <p className="text-muted-foreground">
+                    {task.subject.name} · {label} · {task.submissions.length} submissions
+                  </p>
+                </li>
+              ),
+            }
+          })}
+        />
       )}
       <ActionForm action={createPracticalAction} className="grid max-w-xl gap-3 rounded-xl border border-border bg-card p-4">
         <h2 className="font-heading text-xl">New practical</h2>

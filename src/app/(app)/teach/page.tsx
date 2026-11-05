@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Suspense } from "react"
 import { ExamList } from "@/components/exam-list"
+import { RecordFilters } from "@/components/record-filters"
 import { classLabel } from "@/lib/labels"
 import { requireActor } from "@/server/auth"
 import { teacherOfferings } from "@/server/services/academic"
@@ -43,14 +44,25 @@ async function TeachHome() {
         {offerings.length === 0 ? (
           <p className="text-sm text-muted-foreground">No class is assigned to you yet.</p>
         ) : (
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {offerings.map((row) => (
-              <li key={row.id} className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
-                {classLabel(row.classSubject.classSection.gradeLabel, row.classSubject.classSection.division)}
-                <span className="block text-muted-foreground">{row.classSubject.subject.name}</span>
-              </li>
-            ))}
-          </ul>
+          <RecordFilters
+            groupLabel="Subject"
+            placeholder="Class or subject"
+            listClassName="grid gap-2 sm:grid-cols-2"
+            items={offerings.map((row) => {
+              const label = classLabel(row.classSubject.classSection.gradeLabel, row.classSubject.classSection.division)
+              return {
+                id: row.id,
+                text: `${label} ${row.classSubject.subject.name}`,
+                group: row.classSubject.subject.name,
+                content: (
+                  <li className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
+                    {label}
+                    <span className="block text-muted-foreground">{row.classSubject.subject.name}</span>
+                  </li>
+                ),
+              }
+            })}
+          />
         )}
       </section>
       <section className="space-y-3">

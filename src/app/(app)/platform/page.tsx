@@ -1,7 +1,9 @@
 import Link from "next/link"
 import { Suspense } from "react"
+import { RecordFilters } from "@/components/record-filters"
 import { StatusPill } from "@/components/status-pill"
 import { Button } from "@/components/ui/button"
+import { ORG_STATUS_LABEL } from "@/lib/labels"
 import { requireActor } from "@/server/auth"
 import { getPlatformUsage, listSchools } from "@/server/services/platform"
 
@@ -44,26 +46,34 @@ async function PlatformHome() {
           </div>
         ))}
       </dl>
-      <ul className="space-y-3">
-        {schools.map((school) => (
-          <li key={school.id}>
-            <Link href={`/platform/schools/${school.id}`} className="block rounded-xl border border-border bg-card p-4 hover:bg-accent">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p className="font-heading text-xl">{school.name}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {school.code} · {school.city || "City not set"} · {school.board}
-                  </p>
-                </div>
-                <StatusPill value={school.status} />
-              </div>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {school.staffCount} staff · {school.studentCount} students · {school.examCount} papers
-              </p>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <RecordFilters
+        groupLabel="Board"
+        placeholder="School, city, or code"
+        items={schools.map((school) => {
+          const place = `${school.code} · ${school.city || "City not set"} · ${school.board}`
+          const counts = `${school.staffCount} staff · ${school.studentCount} students · ${school.examCount} papers`
+          return {
+            id: school.id,
+            text: `${school.name} ${place} ${counts}`,
+            group: school.board,
+            status: ORG_STATUS_LABEL[school.status] ?? school.status,
+            content: (
+              <li>
+                <Link href={`/platform/schools/${school.id}`} className="block rounded-xl border border-border bg-card p-4 hover:bg-accent">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="font-heading text-xl">{school.name}</p>
+                      <p className="text-sm text-muted-foreground">{place}</p>
+                    </div>
+                    <StatusPill value={school.status} />
+                  </div>
+                  <p className="mt-2 text-sm text-muted-foreground">{counts}</p>
+                </Link>
+              </li>
+            ),
+          }
+        })}
+      />
     </div>
   )
 }

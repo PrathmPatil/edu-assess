@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Suspense } from "react"
 import { Field, Select } from "@/components/forms"
+import { RecordFilters } from "@/components/record-filters"
 import { JsonForm } from "@/components/json-form"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -52,14 +53,19 @@ async function Academics() {
           {years.length === 0 ? (
             <p className="text-sm text-muted-foreground">No academic year yet.</p>
           ) : (
-            <ul className="space-y-2 text-sm">
-              {years.map((year) => (
-                <li key={year.id} className="rounded-lg border border-border bg-card px-3 py-2">
-                  {year.name}
-                  {year.isCurrent ? " · current" : ""} · {formatDate(year.startsOn)} – {formatDate(year.endsOn)}
-                </li>
-              ))}
-            </ul>
+            <RecordFilters
+              placeholder="Year"
+              listClassName="space-y-2 text-sm"
+              items={years.map((year) => {
+                const label = `${year.name}${year.isCurrent ? " · current" : ""} · ${formatDate(year.startsOn)} – ${formatDate(year.endsOn)}`
+                return {
+                  id: year.id,
+                  text: label,
+                  status: year.isCurrent ? "Current" : "Other",
+                  content: <li className="rounded-lg border border-border bg-card px-3 py-2">{label}</li>,
+                }
+              })}
+            />
           )}
         </div>
         {canEdit ? (
@@ -86,13 +92,20 @@ async function Academics() {
           {classes.length === 0 ? (
             <p className="text-sm text-muted-foreground">No class yet.</p>
           ) : (
-            <ul className="space-y-2 text-sm">
-              {classes.map((item) => (
-                <li key={item.id} className="rounded-lg border border-border bg-card px-3 py-2">
-                  {classLabel(item.gradeLabel, item.division)} · {item.academicYear.name}
-                </li>
-              ))}
-            </ul>
+            <RecordFilters
+              groupLabel="Year"
+              placeholder="Class or year"
+              listClassName="space-y-2 text-sm"
+              items={classes.map((item) => {
+                const label = `${classLabel(item.gradeLabel, item.division)} · ${item.academicYear.name}`
+                return {
+                  id: item.id,
+                  text: label,
+                  group: item.academicYear.name,
+                  content: <li className="rounded-lg border border-border bg-card px-3 py-2">{label}</li>,
+                }
+              })}
+            />
           )}
         </div>
         {canEdit ? (
@@ -126,13 +139,19 @@ async function Academics() {
           {subjects.length === 0 ? (
             <p className="text-sm text-muted-foreground">No subject yet.</p>
           ) : (
-            <ul className="space-y-2 text-sm">
-              {subjects.map((subject) => (
-                <li key={subject.id} className="rounded-lg border border-border bg-card px-3 py-2">
-                  {subject.name} · {subject.code}
-                </li>
-              ))}
-            </ul>
+            <RecordFilters
+              placeholder="Subject or code"
+              listClassName="space-y-2 text-sm"
+              items={subjects.map((subject) => ({
+                id: subject.id,
+                text: `${subject.name} ${subject.code}`,
+                content: (
+                  <li className="rounded-lg border border-border bg-card px-3 py-2">
+                    {subject.name} · {subject.code}
+                  </li>
+                ),
+              }))}
+            />
           )}
         </div>
         {canEdit ? (
@@ -156,14 +175,20 @@ async function Academics() {
               No teacher yet. Add one here, then assign them to a class subject.
             </p>
           ) : (
-            <ul className="space-y-2 text-sm">
-              {teacherRows.map((teacher) => (
-                <li key={teacher.id} className="rounded-lg border border-border bg-card px-3 py-2">
-                  {teacher.name}
-                  <span className="block text-muted-foreground">{teacher.email}</span>
-                </li>
-              ))}
-            </ul>
+            <RecordFilters
+              placeholder="Teacher name or email"
+              listClassName="space-y-2 text-sm"
+              items={teacherRows.map((teacher) => ({
+                id: teacher.id,
+                text: `${teacher.name} ${teacher.email}`,
+                content: (
+                  <li className="rounded-lg border border-border bg-card px-3 py-2">
+                    {teacher.name}
+                    <span className="block text-muted-foreground">{teacher.email}</span>
+                  </li>
+                ),
+              }))}
+            />
           )}
         </div>
         {canInvite ? (
@@ -189,20 +214,29 @@ async function Academics() {
         {offerings.length === 0 ? (
           <p className="text-sm text-muted-foreground">No class is offering a subject yet.</p>
         ) : (
-          <ul className="space-y-2 text-sm">
-            {offerings.map((offering) => (
-              <li key={offering.id} className="rounded-lg border border-border bg-card px-3 py-2">
-                {classLabel(offering.classSection.gradeLabel, offering.classSection.division)} · {offering.subject.name}
-                <span className="text-muted-foreground">
-                  {" "}
-                  ·{" "}
-                  {offering.teacherAssignments.length
-                    ? offering.teacherAssignments.map((row) => row.user.name).join(", ")
-                    : "No teacher yet"}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <RecordFilters
+            groupLabel="Subject"
+            placeholder="Class, subject, or teacher"
+            listClassName="space-y-2 text-sm"
+            items={offerings.map((offering) => {
+              const label = classLabel(offering.classSection.gradeLabel, offering.classSection.division)
+              const teachers = offering.teacherAssignments.length
+                ? offering.teacherAssignments.map((row) => row.user.name).join(", ")
+                : "No teacher yet"
+              return {
+                id: offering.id,
+                text: `${label} ${offering.subject.name} ${teachers}`,
+                group: offering.subject.name,
+                status: offering.teacherAssignments.length ? "Teacher assigned" : "No teacher",
+                content: (
+                  <li className="rounded-lg border border-border bg-card px-3 py-2">
+                    {label} · {offering.subject.name}
+                    <span className="text-muted-foreground"> · {teachers}</span>
+                  </li>
+                ),
+              }
+            })}
+          />
         )}
         {canEdit ? (
           <div className="grid gap-4 lg:grid-cols-2">
@@ -259,13 +293,24 @@ async function Academics() {
           {enrollments.length === 0 ? (
             <p className="text-sm text-muted-foreground">No student is enrolled yet.</p>
           ) : (
-            <ul className="space-y-2 text-sm">
-              {enrollments.map((row) => (
-                <li key={row.id} className="rounded-lg border border-border bg-card px-3 py-2">
-                  {row.student.name} · roll {row.rollNumber} · {classLabel(row.classSection.gradeLabel, row.classSection.division)}
-                </li>
-              ))}
-            </ul>
+            <RecordFilters
+              groupLabel="Class"
+              placeholder="Student, roll, or class"
+              listClassName="space-y-2 text-sm"
+              items={enrollments.map((row) => {
+                const label = classLabel(row.classSection.gradeLabel, row.classSection.division)
+                return {
+                  id: row.id,
+                  text: `${row.student.name} ${row.rollNumber} ${label}`,
+                  group: label,
+                  content: (
+                    <li className="rounded-lg border border-border bg-card px-3 py-2">
+                      {row.student.name} · roll {row.rollNumber} · {label}
+                    </li>
+                  ),
+                }
+              })}
+            />
           )}
         </div>
         {canEnroll ? (
@@ -303,14 +348,20 @@ async function Academics() {
           {topics.length === 0 ? (
             <p className="text-sm text-muted-foreground">No chapters yet. Papers are generated from these.</p>
           ) : (
-            <ul className="space-y-2 text-sm">
-              {topics.map((topic) => (
-                <li key={topic.id} className="rounded-lg border border-border bg-card px-3 py-2">
-                  {topic.chapter} · {topic.title}
-                  <span className="block text-muted-foreground">{topic.learningOutcome}</span>
-                </li>
-              ))}
-            </ul>
+            <RecordFilters
+              placeholder="Chapter or outcome"
+              listClassName="space-y-2 text-sm"
+              items={topics.map((topic) => ({
+                id: topic.id,
+                text: `${topic.chapter} ${topic.title} ${topic.learningOutcome}`,
+                content: (
+                  <li className="rounded-lg border border-border bg-card px-3 py-2">
+                    {topic.chapter} · {topic.title}
+                    <span className="block text-muted-foreground">{topic.learningOutcome}</span>
+                  </li>
+                ),
+              }))}
+            />
           )}
         </div>
         {canEdit ? (
@@ -346,14 +397,22 @@ async function Academics() {
               Paste a syllabus and each chapter heading becomes a topic the paper generator can use.
             </p>
           ) : (
-            <ul className="space-y-2 text-sm">
-              {documents.map((document) => (
-                <li key={document.id} className="rounded-lg border border-border bg-card px-3 py-2">
-                  {document.title}
-                  <span className="block text-muted-foreground">{document.subject.name}</span>
-                </li>
-              ))}
-            </ul>
+            <RecordFilters
+              groupLabel="Subject"
+              placeholder="Syllabus title"
+              listClassName="space-y-2 text-sm"
+              items={documents.map((document) => ({
+                id: document.id,
+                text: `${document.title} ${document.subject.name}`,
+                group: document.subject.name,
+                content: (
+                  <li className="rounded-lg border border-border bg-card px-3 py-2">
+                    {document.title}
+                    <span className="block text-muted-foreground">{document.subject.name}</span>
+                  </li>
+                ),
+              }))}
+            />
           )}
         </div>
         {canEdit ? (

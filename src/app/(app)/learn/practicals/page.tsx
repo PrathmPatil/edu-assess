@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Suspense } from "react"
+import { RecordFilters } from "@/components/record-filters"
 import { requireActor } from "@/server/auth"
 import { AppError } from "@/server/errors"
 import { listStudentPracticals } from "@/server/services/practicals"
@@ -31,22 +32,31 @@ async function List() {
       {tasks.length === 0 ? (
         <p className="text-sm text-muted-foreground">No practical is assigned to your class.</p>
       ) : (
-        <ul className="space-y-2">
-          {tasks.map((task) => {
+        <RecordFilters
+          groupLabel="Subject"
+          placeholder="Practical or subject"
+          listClassName="space-y-2"
+          items={tasks.map((task) => {
             const submission = task.submissions[0]
-            return (
-              <li key={task.id} className="rounded-xl border border-border bg-card p-4">
-                <Link href={`/learn/practicals/${task.id}`} className="font-medium">
-                  {task.title}
-                </Link>
-                <p className="text-sm text-muted-foreground">
-                  {task.subject.name}
-                  {submission ? ` · ${submission.passed ? "output matches" : "output differs"}` : " · not submitted"}
-                </p>
-              </li>
-            )
+            const state = submission ? (submission.passed ? "Output matches" : "Output differs") : "Not submitted"
+            return {
+              id: task.id,
+              text: `${task.title} ${task.subject.name} ${state}`,
+              group: task.subject.name,
+              status: state,
+              content: (
+                <li className="rounded-xl border border-border bg-card p-4">
+                  <Link href={`/learn/practicals/${task.id}`} className="font-medium">
+                    {task.title}
+                  </Link>
+                  <p className="text-sm text-muted-foreground">
+                    {task.subject.name} · {state.toLowerCase()}
+                  </p>
+                </li>
+              ),
+            }
           })}
-        </ul>
+        />
       )}
     </div>
   )

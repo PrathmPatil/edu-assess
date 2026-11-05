@@ -1,3 +1,4 @@
+import { RecordFilters } from "@/components/record-filters"
 import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { formatWhen } from "@/lib/format"
@@ -63,32 +64,43 @@ export async function ActivityList() {
           No API calls recorded yet. Sign-in, paper actions, and answer saves appear here with a status code.
         </p>
       ) : (
-        <ol className="space-y-3">
-          {rows.map((row) => {
+        <RecordFilters
+          listTag="ol"
+          groupLabel="Action"
+          placeholder="Person, action, or message"
+          items={rows.map((row) => {
             const person = row.user?.name || row.email || "Unknown person"
             const place = `${row.browser || "Unknown browser"} on ${row.os || "Unknown system"}`
             const where = [place, row.device || "Desktop", row.ipAddress].filter(Boolean).join(" · ")
-            return (
-              <li key={row.id} className="rounded-xl border border-border bg-card p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-medium">{row.action}</p>
-                  <Badge variant={statusVariant(row.statusCode)}>
-                    {row.statusCode} {statusLabel(row.status)}
-                  </Badge>
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {person}
-                  {actor.role === "SUPERADMIN" && row.organization ? ` · ${row.organization.name}` : ""}
-                  {" · "}
-                  <time dateTime={row.createdAt.toISOString()}>{formatWhen(row.createdAt)}</time>
-                  {row.durationMs > 0 ? ` · ${row.durationMs} ms` : ""}
-                </p>
-                <p className="mt-1 text-sm">{where}</p>
-                {row.message ? <p className="mt-1 text-sm text-muted-foreground">{row.message}</p> : null}
-              </li>
-            )
+            const school = actor.role === "SUPERADMIN" && row.organization ? row.organization.name : ""
+            const when = formatWhen(row.createdAt)
+            return {
+              id: row.id,
+              text: `${row.action} ${person} ${school} ${where} ${row.message ?? ""} ${when}`,
+              group: row.action,
+              status: statusLabel(row.status),
+              content: (
+                <li className="rounded-xl border border-border bg-card p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-medium">{row.action}</p>
+                    <Badge variant={statusVariant(row.statusCode)}>
+                      {row.statusCode} {statusLabel(row.status)}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {person}
+                    {school ? ` · ${school}` : ""}
+                    {" · "}
+                    <time dateTime={row.createdAt.toISOString()}>{when}</time>
+                    {row.durationMs > 0 ? ` · ${row.durationMs} ms` : ""}
+                  </p>
+                  <p className="mt-1 text-sm">{where}</p>
+                  {row.message ? <p className="mt-1 text-sm text-muted-foreground">{row.message}</p> : null}
+                </li>
+              ),
+            }
           })}
-        </ol>
+        />
       )}
     </div>
   )

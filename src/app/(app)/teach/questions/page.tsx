@@ -2,6 +2,7 @@ import Link from "next/link"
 import { Suspense } from "react"
 import { createTopicAction } from "@/app/actions"
 import { ActionForm, Field, Select, SubmitButton } from "@/components/forms"
+import { RecordFilters } from "@/components/record-filters"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -57,20 +58,28 @@ async function Questions() {
           The bank is empty for your subjects. Add a question, or generate a paper and rewrite the syllabus drafts.
         </p>
       ) : (
-        <ul className="space-y-2">
-          {bank.map((item) => (
-            <li key={item.questionId} className="rounded-xl border border-border bg-card px-4 py-3">
-              <p className="text-xs text-muted-foreground">
-                {item.subjectName}
-                {item.topicTitle ? ` · ${item.topicTitle}` : ""} · {questionTypeLabel(item.version.type)} · {item.version.marks}{" "}
-                {item.version.marks === 1 ? "mark" : "marks"} · {item.version.source === "generated" ? "Syllabus draft" : "Bank"}
-              </p>
-              <p className="mt-1 text-sm leading-6">
-                {item.version.stem.length > 180 ? `${item.version.stem.slice(0, 180)}…` : item.version.stem}
-              </p>
-            </li>
-          ))}
-        </ul>
+        <RecordFilters
+          groupLabel="Subject"
+          placeholder="Question text or chapter"
+          listClassName="space-y-2"
+          items={bank.map((item) => {
+            const kind = questionTypeLabel(item.version.type)
+            const stem = item.version.stem.length > 180 ? `${item.version.stem.slice(0, 180)}…` : item.version.stem
+            const meta = `${item.subjectName}${item.topicTitle ? ` · ${item.topicTitle}` : ""} · ${kind} · ${item.version.marks} ${item.version.marks === 1 ? "mark" : "marks"} · ${item.version.source === "generated" ? "Syllabus draft" : "Bank"}`
+            return {
+              id: item.questionId,
+              text: `${meta} ${item.version.stem}`,
+              group: item.subjectName,
+              status: kind,
+              content: (
+                <li className="rounded-xl border border-border bg-card px-4 py-3">
+                  <p className="text-xs text-muted-foreground">{meta}</p>
+                  <p className="mt-1 text-sm leading-6">{stem}</p>
+                </li>
+              ),
+            }
+          })}
+        />
       )}
       {canAuthor && subjects.length > 0 ? (
         <ActionForm action={createTopicAction} className="grid max-w-lg gap-3 rounded-xl border border-border bg-card p-4">

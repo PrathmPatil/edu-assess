@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Suspense } from "react"
+import { RecordFilters } from "@/components/record-filters"
 import { requireActor } from "@/server/auth"
 import { AppError } from "@/server/errors"
 import { listStudentVivas } from "@/server/services/viva"
@@ -33,19 +34,29 @@ async function List() {
       {sessions.length === 0 ? (
         <p className="text-sm text-muted-foreground">No viva is assigned to you.</p>
       ) : (
-        <ul className="space-y-2">
-          {sessions.map((session) => (
-            <li key={session.id} className="rounded-xl border border-border bg-card p-4">
-              <Link href={`/learn/viva/${session.id}`} className="font-medium">
-                {session.template.title}
-              </Link>
-              <p className="text-sm text-muted-foreground">
-                {session.template.subject.name} · {session.status.toLowerCase().replaceAll("_", " ")}
-                {session.status === "APPROVED" ? ` · ${session.score} / ${session.maximumMarks}` : ""}
-              </p>
-            </li>
-          ))}
-        </ul>
+        <RecordFilters
+          groupLabel="Subject"
+          placeholder="Viva or subject"
+          listClassName="space-y-2"
+          items={sessions.map((session) => {
+            const state = session.status.toLowerCase().replaceAll("_", " ")
+            const detail = `${session.template.subject.name} · ${state}${session.status === "APPROVED" ? ` · ${session.score} / ${session.maximumMarks}` : ""}`
+            return {
+              id: session.id,
+              text: `${session.template.title} ${detail}`,
+              group: session.template.subject.name,
+              status: state,
+              content: (
+                <li className="rounded-xl border border-border bg-card p-4">
+                  <Link href={`/learn/viva/${session.id}`} className="font-medium">
+                    {session.template.title}
+                  </Link>
+                  <p className="text-sm text-muted-foreground">{detail}</p>
+                </li>
+              ),
+            }
+          })}
+        />
       )}
     </div>
   )

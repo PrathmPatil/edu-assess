@@ -3,6 +3,7 @@ import { Suspense } from "react"
 import { deactivateAction } from "@/app/actions"
 import { ActionForm, SubmitButton } from "@/components/forms"
 import { Button } from "@/components/ui/button"
+import { RecordFilters } from "@/components/record-filters"
 import { ROLE_LABEL } from "@/lib/labels"
 import { requireActor } from "@/server/auth"
 import { getWorkspace, listPeople } from "@/server/services/academic"
@@ -40,30 +41,40 @@ async function People() {
           No one else is in this school yet.
         </p>
       ) : (
-        <ul className="space-y-2">
-          {people.map((row) => (
-            <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
-              <div>
-                <p className="font-medium">{row.user.name}</p>
-                <p className="text-sm text-muted-foreground">
-                  {row.user.email} · {ROLE_LABEL[row.role] ?? row.role}
-                  {row.user.status !== "ACTIVE" ? " · Deactivated" : ""}
-                </p>
-              </div>
-              {workspace.canManagePeople && row.user.status === "ACTIVE" && row.userId !== actor.userId ? (
-                <ActionForm
-                  action={deactivateAction}
-                  confirm={`Deactivate ${row.user.name}? They will not be able to sign in.`}
-                >
-                  <input type="hidden" name="userId" value={row.userId} />
-                  <SubmitButton variant="outline" pendingLabel="Deactivating…">
-                    Deactivate
-                  </SubmitButton>
-                </ActionForm>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <RecordFilters
+          groupLabel="Role"
+          placeholder="Name or email"
+          listClassName="space-y-2"
+          items={people.map((row) => {
+            const role = ROLE_LABEL[row.role] ?? row.role
+            const active = row.user.status === "ACTIVE"
+            return {
+              id: row.id,
+              text: `${row.user.name} ${row.user.email} ${role}`,
+              group: role,
+              status: active ? "Active" : "Deactivated",
+              content: (
+                <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
+                  <div>
+                    <p className="font-medium">{row.user.name}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {row.user.email} · {role}
+                      {active ? "" : " · Deactivated"}
+                    </p>
+                  </div>
+                  {workspace.canManagePeople && active && row.userId !== actor.userId ? (
+                    <ActionForm action={deactivateAction} confirm={`Deactivate ${row.user.name}? They will not be able to sign in.`}>
+                      <input type="hidden" name="userId" value={row.userId} />
+                      <SubmitButton variant="outline" pendingLabel="Deactivating…">
+                        Deactivate
+                      </SubmitButton>
+                    </ActionForm>
+                  ) : null}
+                </li>
+              ),
+            }
+          })}
+        />
       )}
     </div>
   )

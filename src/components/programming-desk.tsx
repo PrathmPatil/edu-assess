@@ -1,7 +1,8 @@
 import Link from "next/link"
+import { RecordFilters } from "@/components/record-filters"
 import { SetProgrammingForm } from "@/components/set-programming-form"
 import { StatusPill } from "@/components/status-pill"
-import { classLabel } from "@/lib/labels"
+import { EXAM_STATUS_LABEL, classLabel } from "@/lib/labels"
 import { PROGRAMMING_MARKS } from "@/server/programming-catalog"
 import type { ProgrammingClassPaper, ProgrammingDesk } from "@/server/services/programming"
 
@@ -36,41 +37,51 @@ export function ProgrammingDeskView({
         </p>
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-2">
-        {desk.papers.map((paper) => {
+      <RecordFilters
+        groupLabel="Class"
+        listClassName="grid gap-3 sm:grid-cols-2"
+        placeholder="Class or teacher"
+        items={desk.papers.map((paper) => {
           const href = paper.examId ? linkFor?.(paper) ?? null : null
           const solve = paper.examId ? solveFor?.(paper) ?? null : null
           const label = classLabel(paper.gradeLabel, paper.division)
-          return (
-            <article key={paper.gradeLabel} className="rounded-xl border border-border bg-card p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h2 className="font-heading text-xl">{label}</h2>
-                  <p className="text-sm text-muted-foreground">{paper.title}</p>
-                </div>
-                {paper.status ? <StatusPill value={paper.status} /> : <span className="text-xs text-muted-foreground">Not set yet</span>}
-              </div>
-              <p className="mt-3 text-sm text-muted-foreground">
-                {paper.teachers.length > 0
-                  ? `Assigned to ${paper.teachers.map((teacher) => teacher.name).join(", ")}.`
-                  : "No teacher assigned yet."}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-3">
-                {solve ? (
-                  <Link href={solve} className="text-sm text-primary">
-                    Open the coding test
-                  </Link>
-                ) : null}
-                {href ? (
-                  <Link href={href} className="text-sm text-primary">
-                    Open the {label} paper
-                  </Link>
-                ) : null}
-              </div>
-            </article>
-          )
+          const teachers = paper.teachers.length > 0 ? paper.teachers.map((teacher) => teacher.name).join(", ") : "No teacher assigned yet"
+          return {
+            id: paper.gradeLabel,
+            text: `${label} ${paper.title} ${teachers}`,
+            group: label,
+            status: paper.status ? EXAM_STATUS_LABEL[paper.status] ?? paper.status : "Not set",
+            content: (
+              <li>
+                <article className="h-full rounded-xl border border-border bg-card p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h2 className="font-heading text-xl">{label}</h2>
+                      <p className="text-sm text-muted-foreground">{paper.title}</p>
+                    </div>
+                    {paper.status ? <StatusPill value={paper.status} /> : <span className="text-xs text-muted-foreground">Not set yet</span>}
+                  </div>
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    {paper.teachers.length > 0 ? `Assigned to ${teachers}.` : "No teacher assigned yet."}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-3">
+                    {solve ? (
+                      <Link href={solve} className="text-sm text-primary">
+                        Open the coding test
+                      </Link>
+                    ) : null}
+                    {href ? (
+                      <Link href={href} className="text-sm text-primary">
+                        Open the {label} paper
+                      </Link>
+                    ) : null}
+                  </div>
+                </article>
+              </li>
+            ),
+          }
         })}
-      </section>
+      />
 
       {desk.canSet ? (
         <SetProgrammingForm teachers={desk.teachers} alreadySet={alreadySet} />
@@ -78,8 +89,14 @@ export function ProgrammingDeskView({
 
       <section className="space-y-4">
         <h2 className="font-heading text-2xl">Questions</h2>
-        {desk.questions.map((question, index) => (
-          <article key={question.chapter} id={`question-${question.chapter}`} className="scroll-mt-20 rounded-xl border border-border bg-card p-4">
+        <RecordFilters
+          placeholder="Question title or prompt"
+          items={desk.questions.map((question, index) => ({
+            id: question.chapter,
+            text: `${question.title} ${question.prompt} ${question.rule}`,
+            content: (
+          <li>
+            <article id={`question-${question.chapter}`} className="scroll-mt-20 rounded-xl border border-border bg-card p-4">
             <p className="text-xs text-muted-foreground">
               Question {index + 1} · {PROGRAMMING_MARKS} marks
             </p>
@@ -124,8 +141,11 @@ export function ProgrammingDeskView({
                 <pre className="mt-2 overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs leading-5">{question.sample}</pre>
               </div>
             ) : null}
-          </article>
-        ))}
+            </article>
+          </li>
+            ),
+          }))}
+        />
       </section>
     </div>
   )

@@ -3,6 +3,7 @@ import { Suspense } from "react"
 import { createVivaAction } from "@/app/actions"
 import { ActionForm, Field, SubmitButton } from "@/components/forms"
 import { OfferingPicker } from "@/components/offering-picker"
+import { RecordFilters } from "@/components/record-filters"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { classLabel } from "@/lib/labels"
@@ -51,28 +52,38 @@ async function Vivas() {
       {templates.length === 0 ? (
         <p className="text-sm text-muted-foreground">No viva is scheduled.</p>
       ) : (
-        <ul className="space-y-2">
-          {templates.map((template) => {
+        <RecordFilters
+          groupLabel="Subject"
+          placeholder="Viva or class"
+          listClassName="space-y-2"
+          items={templates.map((template) => {
             const waiting = template.sessions.filter((session) => session.status === "SUBMITTED").length
-            return (
-              <li key={template.id} className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
-                <p className="font-medium">{template.title}</p>
-                <p className="text-muted-foreground">
-                  {template.subject.name} · {classLabel(template.classSection.gradeLabel, template.classSection.division)} · {waiting} waiting for a score
-                </p>
-                <ul className="mt-2 space-y-1">
-                  {template.sessions.map((session) => (
-                    <li key={session.id}>
-                      <Link href={`/teach/viva/${session.id}`} className="text-primary">
-                        Open transcript · {session.status.toLowerCase().replaceAll("_", " ")}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            )
+            const label = classLabel(template.classSection.gradeLabel, template.classSection.division)
+            return {
+              id: template.id,
+              text: `${template.title} ${template.subject.name} ${label}`,
+              group: template.subject.name,
+              status: waiting > 0 ? "Waiting for a score" : "No score waiting",
+              content: (
+                <li className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
+                  <p className="font-medium">{template.title}</p>
+                  <p className="text-muted-foreground">
+                    {template.subject.name} · {label} · {waiting} waiting for a score
+                  </p>
+                  <ul className="mt-2 space-y-1">
+                    {template.sessions.map((session) => (
+                      <li key={session.id}>
+                        <Link href={`/teach/viva/${session.id}`} className="text-primary">
+                          Open transcript · {session.status.toLowerCase().replaceAll("_", " ")}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ),
+            }
           })}
-        </ul>
+        />
       )}
       <ActionForm action={createVivaAction} className="grid max-w-xl gap-3 rounded-xl border border-border bg-card p-4">
         <h2 className="font-heading text-xl">Schedule a viva</h2>

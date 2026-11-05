@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Suspense } from "react"
 import { ProjectCreate } from "@/components/project-create"
+import { RecordFilters } from "@/components/record-filters"
 import { requireActor } from "@/server/auth"
 import { listProjects } from "@/server/services/projects"
 
@@ -37,21 +38,27 @@ async function Projects() {
           No project folder yet.
         </p>
       ) : (
-        <ul className="grid gap-3">
-          {desk.projects.map((project) => (
-            <li key={project.id}>
-              <Link href={`/projects/${project.id}`} className="block rounded-xl border border-border bg-card p-4 hover:bg-muted/40">
-                <h2 className="font-heading text-xl">{project.title}</h2>
-                <p className="text-sm text-muted-foreground">
-                  {project.classLabel} · {project.subjectName} · {project.fileCount}{" "}
-                  {project.fileCount === 1 ? "file" : "files"} · {project.messageCount}{" "}
-                  {project.messageCount === 1 ? "message" : "messages"}
-                </p>
-                {project.brief ? <p className="mt-2 text-sm leading-6">{project.brief}</p> : null}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <RecordFilters
+          groupLabel="Subject"
+          placeholder="Project, class, or subject"
+          items={desk.projects.map((project) => {
+            const detail = `${project.classLabel} · ${project.subjectName} · ${project.fileCount} ${project.fileCount === 1 ? "file" : "files"} · ${project.messageCount} ${project.messageCount === 1 ? "message" : "messages"}`
+            return {
+              id: project.id,
+              text: `${project.title} ${detail} ${project.brief ?? ""}`,
+              group: project.subjectName,
+              content: (
+                <li>
+                  <Link href={`/projects/${project.id}`} className="block rounded-xl border border-border bg-card p-4 hover:bg-muted/40">
+                    <h2 className="font-heading text-xl">{project.title}</h2>
+                    <p className="text-sm text-muted-foreground">{detail}</p>
+                    {project.brief ? <p className="mt-2 text-sm leading-6">{project.brief}</p> : null}
+                  </Link>
+                </li>
+              ),
+            }
+          })}
+        />
       )}
       {desk.canCreate ? <ProjectCreate classes={desk.classes} /> : null}
     </div>

@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Suspense } from "react"
+import { RecordFilters } from "@/components/record-filters"
 import { requireActor } from "@/server/auth"
 import { listLiveSittings } from "@/server/services/invigilation"
 import { formatWhen } from "@/lib/format"
@@ -32,48 +33,68 @@ async function Sitting() {
           No exam is live.
         </p>
       ) : (
-        exams.map((exam) => (
-          <section key={exam.id} className="rounded-xl border border-border bg-card p-4">
-            <h2 className="font-heading text-xl">{exam.title}</h2>
-            <p className="text-sm text-muted-foreground">
-              {exam.subjectName} · {exam.classLabel}
-              {exam.scheduledCloseAt ? ` · closes ${formatWhen(exam.scheduledCloseAt)}` : ""}
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {sittingNotes(exam.rules).length === 0
-                ? "Copy and paste, the camera, the microphone, and tab changes are open."
-                : sittingNotes(exam.rules).map((note) => note.title).join(" · ")}
-            </p>
-            <ul className="mt-3 space-y-2 text-sm">
-              {exam.students.map((student) => (
-                <li key={student.attemptId}>
-                  <p>
-                    {student.name} · {ATTEMPT_STATUS_LABEL[student.status] ?? student.status}
-                  </p>
-                  {student.notes.length > 0 ? (
-                    <p className="text-muted-foreground">{student.notes.join(" · ")}</p>
-                  ) : null}
-                  {exam.rules.requireCamera && student.recordingBytes > 0 ? (
-                    <a
-                      href={`/api/exams/recording?attemptId=${student.attemptId}`}
-                      className="text-primary"
-                    >
-                      Watch camera recording
-                    </a>
-                  ) : null}
-                  {exam.rules.requireCamera && student.recordingBytes === 0 && student.status === "IN_PROGRESS" ? (
-                    <p className="text-muted-foreground">Camera recording has not arrived yet.</p>
-                  ) : null}
+        <RecordFilters
+          groupLabel="Subject"
+          placeholder="Paper, class, or student"
+          items={exams.map((exam) => {
+            const checks = sittingNotes(exam.rules).length === 0
+              ? "Copy and paste, the camera, the microphone, and tab changes are open."
+              : sittingNotes(exam.rules).map((note) => note.title).join(" · ")
+            const names = exam.students.map((student) => student.name).join(" ")
+            return {
+              id: exam.id,
+              text: `${exam.title} ${exam.subjectName} ${exam.classLabel} ${names}`,
+              group: exam.subjectName,
+              content: (
+                <li>
+                  <section className="rounded-xl border border-border bg-card p-4">
+                    <h2 className="font-heading text-xl">{exam.title}</h2>
+                    <p className="text-sm text-muted-foreground">
+                      {exam.subjectName} · {exam.classLabel}
+                      {exam.scheduledCloseAt ? ` · closes ${formatWhen(exam.scheduledCloseAt)}` : ""}
+                    </p>
+                    <p className="mt-1 text-sm text-muted-foreground">{checks}</p>
+                    <div className="mt-3">
+                      <RecordFilters
+                        placeholder="Student name"
+                        listClassName="space-y-2 text-sm"
+                        items={exam.students.map((student) => {
+                          const state = ATTEMPT_STATUS_LABEL[student.status] ?? student.status
+                          return {
+                            id: student.attemptId,
+                            text: `${student.name} ${state} ${student.notes.join(" ")}`,
+                            status: state,
+                            content: (
+                              <li>
+                                <p>
+                                  {student.name} · {state}
+                                </p>
+                                {student.notes.length > 0 ? <p className="text-muted-foreground">{student.notes.join(" · ")}</p> : null}
+                                {exam.rules.requireCamera && student.recordingBytes > 0 ? (
+                                  <a href={`/api/exams/recording?attemptId=${student.attemptId}`} className="text-primary">
+                                    Watch camera recording
+                                  </a>
+                                ) : null}
+                                {exam.rules.requireCamera && student.recordingBytes === 0 && student.status === "IN_PROGRESS" ? (
+                                  <p className="text-muted-foreground">Camera recording has not arrived yet.</p>
+                                ) : null}
+                              </li>
+                            ),
+                          }
+                        })}
+                      />
+                    </div>
+                    {actor.role === "EXAM_CONTROLLER" ? (
+                      <Link href={`/control/exams/${exam.id}`} className="mt-3 inline-block text-sm text-primary">
+                        Open the paper
+                      </Link>
+                    ) : null}
+                  </section>
                 </li>
-              ))}
-            </ul>
-            {actor.role === "EXAM_CONTROLLER" ? (
-              <Link href={`/control/exams/${exam.id}`} className="mt-3 inline-block text-sm text-primary">
-                Open the paper
-              </Link>
-            ) : null}
-          </section>
-        ))
+              ),
+            }
+          })}
+        />
       )}
     </div>
   )

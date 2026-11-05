@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Suspense } from "react"
+import { RecordFilters } from "@/components/record-filters"
 import { requireActor } from "@/server/auth"
 import { listStudentProgramming } from "@/server/services/programming-workspace"
 
@@ -29,21 +30,27 @@ async function LearnProgramming() {
           Programming Language is not on your class yet.
         </p>
       ) : (
-        <ul className="space-y-3">
-          {papers.map((paper) => (
-            <li key={paper.examId}>
-              <Link href={`/learn/programming/${paper.examId}`} className="block rounded-xl border border-border bg-card p-4 hover:bg-accent">
-                <p className="font-heading text-xl">{paper.title}</p>
-                <p className="text-sm text-muted-foreground">
-                  {paper.classLabel} · {paper.totalMarks} marks · {paper.durationMinutes} min
-                </p>
-                <p className="mt-2 text-sm text-primary">
-                  {paper.submitted ? "Submitted. A teacher confirms the mark." : "Open the coding test"}
-                </p>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <RecordFilters
+          placeholder="Paper or class"
+          items={papers.map((paper) => {
+            const detail = `${paper.classLabel} · ${paper.totalMarks} marks · ${paper.durationMinutes} min`
+            const note = paper.submitted ? "Submitted. A teacher confirms the mark." : "Open the coding test"
+            return {
+              id: paper.examId,
+              text: `${paper.title} ${detail} ${note}`,
+              status: paper.submitted ? "Submitted" : "Open",
+              content: (
+                <li>
+                  <Link href={`/learn/programming/${paper.examId}`} className="block rounded-xl border border-border bg-card p-4 hover:bg-accent">
+                    <p className="font-heading text-xl">{paper.title}</p>
+                    <p className="text-sm text-muted-foreground">{detail}</p>
+                    <p className="mt-2 text-sm text-primary">{note}</p>
+                  </Link>
+                </li>
+              ),
+            }
+          })}
+        />
       )}
     </div>
   )

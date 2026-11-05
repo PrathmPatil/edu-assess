@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { RecordFilters } from "@/components/record-filters"
 import { formatWhen } from "@/lib/format"
 import { requireActor } from "@/server/auth"
 import { listGradingQueue } from "@/server/services/grading"
@@ -19,25 +20,31 @@ export async function GradingQueue({ basePath }: { basePath: string }) {
           Nothing is waiting. When a student submits a written answer, it appears here for a person to confirm.
         </p>
       ) : (
-        <ul className="space-y-3">
-          {rows.map((row) => (
-            <li key={row.attemptId}>
-              <Link
-                href={`${basePath}/${row.attemptId}`}
-                className="block rounded-xl border border-border bg-card p-4 hover:bg-accent"
-              >
-                <p className="font-heading text-xl">{row.studentName}</p>
-                <p className="text-sm text-muted-foreground">
-                  {row.examTitle} · {row.subjectName} · {row.classLabel}
-                </p>
-                <p className="mt-2 text-sm">
-                  {row.pending} {row.pending === 1 ? "suggestion" : "suggestions"} to confirm
-                  {row.submittedAt ? ` · submitted ${formatWhen(row.submittedAt)}, Asia/Kolkata` : ""}
-                </p>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <RecordFilters
+          groupLabel="Subject"
+          placeholder="Student, paper, or class"
+          items={rows.map((row) => {
+            const when = row.submittedAt ? formatWhen(row.submittedAt) : ""
+            const detail = `${row.examTitle} · ${row.subjectName} · ${row.classLabel}`
+            return {
+              id: row.attemptId,
+              text: `${row.studentName} ${detail} ${when}`,
+              group: row.subjectName,
+              content: (
+                <li>
+                  <Link href={`${basePath}/${row.attemptId}`} className="block rounded-xl border border-border bg-card p-4 hover:bg-accent">
+                    <p className="font-heading text-xl">{row.studentName}</p>
+                    <p className="text-sm text-muted-foreground">{detail}</p>
+                    <p className="mt-2 text-sm">
+                      {row.pending} {row.pending === 1 ? "suggestion" : "suggestions"} to confirm
+                      {when ? ` · submitted ${when}, Asia/Kolkata` : ""}
+                    </p>
+                  </Link>
+                </li>
+              ),
+            }
+          })}
+        />
       )}
     </div>
   )

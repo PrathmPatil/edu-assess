@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { Suspense } from "react"
+import { RecordFilters } from "@/components/record-filters"
 import { formatWhen } from "@/lib/format"
 import { requireActor } from "@/server/auth"
 import { listFamilyResults } from "@/server/services/family"
@@ -48,21 +49,32 @@ async function Family() {
           Nothing has been published yet.
         </p>
       ) : (
-        <ul className="space-y-3">
-          {board.results.map((result) => (
-            <li key={`${result.examId}-${result.studentId}`} className="rounded-xl border border-border bg-card p-4">
-              <Link href={`/family/results/${result.examId}?student=${result.studentId}`} className="block">
-                <p className="font-heading text-xl">{result.title}</p>
-                <p className="text-sm text-muted-foreground">
-                  {result.studentName} · {result.subjectName} · {result.classLabel}
-                </p>
-                <p className="mt-2 text-sm">
-                  {result.total} / {result.maximum} · {formatWhen(result.publishedAt)}
-                </p>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <RecordFilters
+          groupLabel="Child"
+          statusLabel="Subject"
+          placeholder="Paper, subject, or child"
+          items={board.results.map((result) => {
+            const detail = `${result.studentName} · ${result.subjectName} · ${result.classLabel}`
+            const when = formatWhen(result.publishedAt)
+            return {
+              id: `${result.examId}-${result.studentId}`,
+              text: `${result.title} ${detail} ${when}`,
+              group: result.studentName,
+              status: result.subjectName,
+              content: (
+                <li className="rounded-xl border border-border bg-card p-4">
+                  <Link href={`/family/results/${result.examId}?student=${result.studentId}`} className="block">
+                    <p className="font-heading text-xl">{result.title}</p>
+                    <p className="text-sm text-muted-foreground">{detail}</p>
+                    <p className="mt-2 text-sm">
+                      {result.total} / {result.maximum} · {when}
+                    </p>
+                  </Link>
+                </li>
+              ),
+            }
+          })}
+        />
       )}
     </div>
   )
