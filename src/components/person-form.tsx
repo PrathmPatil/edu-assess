@@ -51,8 +51,11 @@ export function PersonForm({
       </Field>
       {role === "STUDENT" ? (
         <>
-          <Field label="Class">
-            <Select name="classSectionId" required defaultValue="">
+          {classes.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Add a class in Academics before you can place a student.</p>
+          ) : null}
+          <Field label="Class" hint="The student only sees exams opened for this class.">
+            <Select name="classSectionId" required defaultValue="" disabled={classes.length === 0}>
               <option value="" disabled>
                 Choose a class
               </option>

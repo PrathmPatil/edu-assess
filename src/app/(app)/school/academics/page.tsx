@@ -290,6 +290,9 @@ async function Academics() {
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-3">
           <h2 className="font-heading text-xl">Enrolment</h2>
+          <p className="text-sm text-muted-foreground">
+            New students are added under People, which also places them in a class. Use this form when the account already exists and still needs a class. A student can be in one class for the year. Opening an exam assigns it to everyone in that class.
+          </p>
           {enrollments.length === 0 ? (
             <p className="text-sm text-muted-foreground">No student is enrolled yet.</p>
           ) : (

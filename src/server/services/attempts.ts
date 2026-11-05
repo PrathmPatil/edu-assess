@@ -37,6 +37,27 @@ async function ownAttempt(actor: Actor, attemptId: string) {
   return attempt
 }
 
+export async function listUpcomingExams(actor: Actor) {
+  assertPermission(actor.role, "report.student.view")
+  if (actor.role !== "STUDENT") return []
+  const organizationId = requireOrg(actor)
+  const enrollments = await getDb().enrollment.findMany({
+    where: { organizationId, studentId: actor.userId },
+    select: { classSectionId: true },
+  })
+  if (enrollments.length === 0) return []
+  return getDb().exam.findMany({
+    where: {
+      organizationId,
+      classSectionId: { in: enrollments.map((row) => row.classSectionId) },
+      status: "APPROVED",
+      scheduledOpenAt: { not: null },
+    },
+    include: { subject: true, classSection: true },
+    orderBy: { scheduledOpenAt: "asc" },
+  })
+}
+
 export async function listStudentExams(actor: Actor) {
   assertPermission(actor.role, "report.student.view")
   if (actor.role !== "STUDENT") {

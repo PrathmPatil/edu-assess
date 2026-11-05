@@ -1,8 +1,10 @@
 import { Suspense } from "react"
 import { AssessmentList, type AssessmentCard, type AssessmentGroup } from "@/components/assessment-list"
+import { StudentPath } from "@/components/student-path"
+import { formatWhen } from "@/lib/format"
 import { classLabel } from "@/lib/labels"
 import { requireActor } from "@/server/auth"
-import { listStudentExams } from "@/server/services/attempts"
+import { listStudentExams, listUpcomingExams } from "@/server/services/attempts"
 import { listStudentProgramming } from "@/server/services/programming-workspace"
 
 export const metadata = { title: "Assessments" }
@@ -24,7 +26,11 @@ function programmingGroup(status: string, submitted: boolean): AssessmentGroup {
 
 async function LearnHome() {
   const actor = await requireActor(["STUDENT"])
-  const [attempts, programming] = await Promise.all([listStudentExams(actor), listStudentProgramming(actor)])
+  const [attempts, programming, upcoming] = await Promise.all([
+    listStudentExams(actor),
+    listStudentProgramming(actor),
+    listUpcomingExams(actor),
+  ])
   const programmingIds = new Set(programming.map((paper) => paper.examId))
   const items: AssessmentCard[] = [
     ...programming.map((paper) => {
@@ -78,19 +84,32 @@ async function LearnHome() {
           group,
         }
       }),
+    ...upcoming
+      .filter((exam) => !programmingIds.has(exam.id) && !attempts.some((attempt) => attempt.exam.id === exam.id))
+      .map((exam) => ({
+        id: `upcoming-${exam.id}`,
+        href: null,
+        title: exam.title,
+        subject: exam.subject.name,
+        detail: `${exam.subject.name} · ${classLabel(exam.classSection.gradeLabel, exam.classSection.division)} · ${exam.totalMarks} marks · ${exam.durationMinutes} min`,
+        note: `Opens ${formatWhen(exam.scheduledOpenAt)}. You can start it then.`,
+        pill: "APPROVED",
+        group: "closed" as const,
+      })),
   ]
 
   return (
     <div className="space-y-5">
       <div>
         <h1 className="font-heading text-3xl">Assessments</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          You only see papers for your class. Results appear after the school publishes them.
+        <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+          You only see papers for the class the school placed you in. A notice arrives when one is scheduled or open.
         </p>
       </div>
+      <StudentPath audience="student" />
       {items.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border bg-card p-5 text-sm text-muted-foreground">
-          No assessment is assigned to you yet.
+          Nothing is assigned yet. A paper shows up here after the examination controller schedules or opens it for your class.
         </p>
       ) : (
         <AssessmentList items={items} />
