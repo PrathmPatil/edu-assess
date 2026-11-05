@@ -2,6 +2,7 @@ import type { Actor } from "@/server/actor"
 import { requireOrg } from "@/server/actor"
 import { getDb } from "@/server/db"
 import { AppError } from "@/server/errors"
+import { studentCanSitExam } from "@/lib/exam-release"
 import { sittingFromRecord } from "@/lib/sitting"
 import {
   isLanguageId,
@@ -65,6 +66,9 @@ function problemIndexes(items: { questionVersion: { stem: string } }[]) {
 
 async function openMode(actor: Actor, organizationId: string, exam: Awaited<ReturnType<typeof loadExam>>["exam"]) {
   if (actor.role === "STUDENT") {
+    if (!studentCanSitExam(exam.status)) {
+      throw new AppError("NOT_FOUND", "Programming paper not found.")
+    }
     const enrollment = await getDb().enrollment.findFirst({
       where: { organizationId, studentId: actor.userId, classSectionId: exam.classSectionId },
     })
@@ -115,8 +119,15 @@ export async function listStudentProgramming(actor: Actor) {
     where: {
       organizationId,
       classSectionId: { in: enrollments.map((row) => row.classSectionId) },
-      status: { not: "CANCELLED" },
-      OR: [{ subject: { code: "PROG" } }, { generationMeta: { path: ["kind"], equals: PROGRAMMING_KIND } }],
+      AND: [
+        { OR: [{ subject: { code: "PROG" } }, { generationMeta: { path: ["kind"], equals: PROGRAMMING_KIND } }] },
+        {
+          OR: [
+            { status: { in: ["LIVE", "CLOSED", "PUBLISHED"] } },
+            { status: "APPROVED", scheduledOpenAt: { not: null } },
+          ],
+        },
+      ],
     },
     include: { subject: true, classSection: true },
     orderBy: { title: "asc" },
@@ -143,6 +154,7 @@ export async function listStudentProgramming(actor: Actor) {
     totalMarks: exam.totalMarks,
     durationMinutes: exam.durationMinutes,
     status: exam.status,
+    scheduledOpenAt: exam.scheduledOpenAt,
     submitted: submittedIds.has(exam.id),
   }))
 }

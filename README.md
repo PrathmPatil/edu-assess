@@ -68,7 +68,7 @@ Tests use the `pariksha_test` database from `vitest.config.ts`, not the database
 
 ## How a paper moves
 
-The teacher generates a draft, then submits it for approval. The examination controller approves it, which freezes the question versions, and then opens it now or on a schedule. Opening creates an attempt for each student currently in the class. Each of those steps writes a notification for the people it concerns: the controller when a paper is waiting, the teacher when it is approved or returned, and the teacher plus that class when it is scheduled, opened, closed, or published. Notifications is in every workspace. A person only sees their own.
+The teacher generates a draft, then submits it for approval. A student cannot see a draft or a paper still in review, including from a direct address. The examination controller approves it, which freezes the question versions, and then opens it now or on a schedule. Opening creates an attempt for each student currently in the class. Each of those steps writes a notification for the people it concerns: the controller when a paper is waiting, the teacher when it is approved or returned, and the teacher plus that class when it is scheduled, opened, closed, or published. Notifications is in every workspace. A person only sees their own.
 
 Closing a live exam submits anyone still writing and grades the scripts. Publishing is allowed only when the exam is closed, nobody is still writing, and no submitted script is left as a suggestion. Cancelling is only possible before the exam is live.
 

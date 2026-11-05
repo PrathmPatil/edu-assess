@@ -4,6 +4,7 @@ import { getDb } from "@/server/db"
 import { AppError } from "@/server/errors"
 import { logEvent } from "@/server/log"
 import { assertPermission } from "@/server/permissions"
+import { studentCanSeeExam } from "@/lib/exam-release"
 import { sittingFromRecord } from "@/lib/sitting"
 import { parentCanRead } from "@/server/services/family"
 import { gradeSubmittedAttempt } from "@/server/services/grading"
@@ -250,7 +251,9 @@ export async function getPlayer(actor: Actor, examId: string) {
       items: { orderBy: { sortOrder: "asc" }, include: playerItemInclude },
     },
   })
-  if (!exam) throw new AppError("NOT_FOUND", "Exam not found.")
+  if (!exam || !studentCanSeeExam(exam.status, exam.scheduledOpenAt)) {
+    throw new AppError("NOT_FOUND", "Exam not found.")
+  }
   const enrollment = await getDb().enrollment.findFirst({
     where: {
       organizationId,

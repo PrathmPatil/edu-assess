@@ -151,6 +151,8 @@ describe("coding workspace", () => {
     })
     const student = await actorByEmail("coding-student@test.dev")
     const examId = papers.papers.find((paper) => paper.gradeLabel === "10")!.examId
+    await expect(loadProgrammingWorkspace(student, examId)).rejects.toMatchObject({ code: "NOT_FOUND" })
+    await getDb().exam.update({ where: { id: examId }, data: { status: "LIVE", openedAt: new Date() } })
     const workspace = await loadProgrammingWorkspace(student, examId)
     expect(workspace.mode).toBe("practice")
     expect(workspace.questions).toHaveLength(10)

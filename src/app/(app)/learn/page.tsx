@@ -1,6 +1,7 @@
 import { Suspense } from "react"
 import { AssessmentList, type AssessmentCard, type AssessmentGroup } from "@/components/assessment-list"
 import { StudentPath } from "@/components/student-path"
+import { studentCanSitExam } from "@/lib/exam-release"
 import { formatWhen } from "@/lib/format"
 import { classLabel } from "@/lib/labels"
 import { requireActor } from "@/server/auth"
@@ -20,8 +21,8 @@ export default function LearnPage() {
 function programmingGroup(status: string, submitted: boolean): AssessmentGroup {
   if (status === "PUBLISHED") return "results"
   if (submitted) return "submitted"
-  if (status === "CLOSED" || status === "CANCELLED") return "closed"
-  return "open"
+  if (status === "LIVE") return "open"
+  return "closed"
 }
 
 async function LearnHome() {
@@ -34,14 +35,23 @@ async function LearnHome() {
   const programmingIds = new Set(programming.map((paper) => paper.examId))
   const items: AssessmentCard[] = [
     ...programming.map((paper) => {
-      const group = programmingGroup(paper.status, paper.submitted)
+        const group = programmingGroup(paper.status, paper.submitted)
+        const sittable = studentCanSitExam(paper.status)
       return {
         id: `programming-${paper.examId}`,
-        href: `/learn/programming/${paper.examId}`,
+        href: sittable ? `/learn/programming/${paper.examId}` : null,
         title: paper.title,
         subject: "Programming Language",
         detail: `${paper.classLabel} · coding test · ${paper.totalMarks} marks · ${paper.durationMinutes} min`,
-        note: group === "submitted" ? "Submitted" : group === "results" ? "Results released" : group === "closed" ? "Not open" : "Open the coding test",
+        note: group === "submitted"
+          ? "Submitted"
+          : group === "results"
+            ? "Results released"
+            : sittable
+              ? "Open the coding test"
+              : paper.scheduledOpenAt
+                ? `Opens ${formatWhen(paper.scheduledOpenAt)}. You can start it then.`
+                : "Not open yet",
         pill: paper.submitted ? "SUBMITTED" : null,
         group,
       }

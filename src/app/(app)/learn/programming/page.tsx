@@ -1,6 +1,8 @@
 import Link from "next/link"
 import { Suspense } from "react"
 import { RecordFilters } from "@/components/record-filters"
+import { studentCanSitExam } from "@/lib/exam-release"
+import { formatWhen } from "@/lib/format"
 import { requireActor } from "@/server/auth"
 import { listStudentProgramming } from "@/server/services/programming-workspace"
 
@@ -34,18 +36,34 @@ async function LearnProgramming() {
           placeholder="Paper or class"
           items={papers.map((paper) => {
             const detail = `${paper.classLabel} · ${paper.totalMarks} marks · ${paper.durationMinutes} min`
-            const note = paper.submitted ? "Submitted. A teacher confirms the mark." : "Open the coding test"
+            const sittable = studentCanSitExam(paper.status)
+            const note = paper.submitted
+              ? "Submitted. A teacher confirms the mark."
+              : sittable
+                ? "Open the coding test"
+                : paper.scheduledOpenAt
+                  ? `Opens ${formatWhen(paper.scheduledOpenAt)}.`
+                  : "Not open yet."
+            const body = (
+              <>
+                <p className="font-heading text-xl">{paper.title}</p>
+                <p className="text-sm text-muted-foreground">{detail}</p>
+                <p className={`mt-2 text-sm ${sittable || paper.submitted ? "text-primary" : "text-muted-foreground"}`}>{note}</p>
+              </>
+            )
             return {
               id: paper.examId,
               text: `${paper.title} ${detail} ${note}`,
-              status: paper.submitted ? "Submitted" : "Open",
+              status: paper.submitted ? "Submitted" : sittable ? "Open" : "Not open",
               content: (
-                <li>
-                  <Link href={`/learn/programming/${paper.examId}`} className="block rounded-xl border border-border bg-card p-4 hover:bg-accent">
-                    <p className="font-heading text-xl">{paper.title}</p>
-                    <p className="text-sm text-muted-foreground">{detail}</p>
-                    <p className="mt-2 text-sm text-primary">{note}</p>
-                  </Link>
+                <li className="rounded-xl border border-border bg-card p-4">
+                  {sittable || paper.submitted ? (
+                    <Link href={`/learn/programming/${paper.examId}`} className="block hover:opacity-90">
+                      {body}
+                    </Link>
+                  ) : (
+                    body
+                  )}
                 </li>
               ),
             }

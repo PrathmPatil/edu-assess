@@ -12,6 +12,7 @@ import {
   createSubject,
   createTopic,
 } from "@/server/services/academic"
+import { getPlayer } from "@/server/services/attempts"
 import { approveExam, generatePaper, scheduleExam, submitForReview } from "@/server/services/exams"
 import { listNotifications, openNotification } from "@/server/services/notifications"
 import { activateSchool, createSchool } from "@/server/services/platform"
@@ -167,7 +168,9 @@ describe("paper notifications", () => {
       language: "en",
     })
 
+    await expect(getPlayer(student, paper.examId)).rejects.toMatchObject({ code: "NOT_FOUND" })
     await submitForReview(teacher, paper.examId)
+    await expect(getPlayer(student, paper.examId)).rejects.toMatchObject({ code: "NOT_FOUND" })
     const submitted = await listNotifications(controller)
     expect(submitted.map((row) => row.title)).toContain("Paper waiting for approval")
     expect((await listNotifications(teacher)).map((row) => row.title)).toContain("Sent for approval")
@@ -176,6 +179,7 @@ describe("paper notifications", () => {
     await approveExam(controller, paper.examId)
     expect((await listNotifications(teacher)).map((row) => row.title)).toContain("Paper approved")
     expect(await listNotifications(student)).toEqual([])
+    await expect(getPlayer(student, paper.examId)).rejects.toMatchObject({ code: "NOT_FOUND" })
 
     const scheduled = await scheduleExam(controller, paper.examId, "2027-06-01T09:00", "2027-06-01T10:00")
     expect(scheduled.opened).toBe(false)
