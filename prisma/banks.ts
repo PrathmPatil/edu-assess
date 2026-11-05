@@ -311,6 +311,20 @@ export const scienceBank = {
       explanation: "Wind blows away the lighter chaff.",
     },
     {
+      topic: 0,
+      stem: "Removing unwanted plants from a field is called",
+      correct: "weeding",
+      wrong: ["irrigation", "threshing", "pasteurisation"],
+      explanation: "Weeds compete with the crop. Removing them is weeding.",
+    },
+    {
+      topic: 0,
+      stem: "Rabi crops are generally sown in",
+      correct: "winter",
+      wrong: ["the rainy season", "a sealed jar", "only during harvest"],
+      explanation: "Rabi crops such as wheat are sown in winter.",
+    },
+    {
       topic: 1,
       stem: "The microorganism used to turn milk into curd is",
       correct: "Lactobacillus",
@@ -338,6 +352,20 @@ export const scienceBank = {
       wrong: ["liquid nitrogen", "chlorine", "mercury"],
       explanation: "Fermentation releases carbon dioxide, which makes the dough porous.",
     },
+    {
+      topic: 1,
+      stem: "Penicillin is obtained from",
+      correct: "a fungus",
+      wrong: ["a virus", "a housefly", "a fertiliser"],
+      explanation: "Alexander Fleming found penicillin in the fungus Penicillium.",
+    },
+    {
+      topic: 1,
+      stem: "Heating milk to kill many harmful microbes, then cooling it quickly, is called",
+      correct: "pasteurisation",
+      wrong: ["ploughing", "winnowing", "nitrogen fixation"],
+      explanation: "Pasteurisation makes milk safer without boiling it dry.",
+    },
   ] satisfies (BankMcq & { topic: number })[],
   short: [
     {
@@ -355,6 +383,22 @@ export const scienceBank = {
       answerKey:
         "Antibiotics treat an infection, often bacterial, after a person is ill. Vaccines are given beforehand so the body builds immunity.",
       explanation: "One is a treatment. The other is prevention.",
+    },
+    {
+      topic: 0,
+      marks: 3,
+      stem: "Why is drip irrigation useful for a crop in a dry region?",
+      answerKey:
+        "It delivers water drop by drop at the roots, so less water is wasted and the soil stays moist where the plant needs it.",
+      explanation: "The point is saving water and reaching the roots.",
+    },
+    {
+      topic: 1,
+      marks: 3,
+      stem: "Name one disease caused by a microorganism and the organism that carries it to people.",
+      answerKey:
+        "Malaria is caused by Plasmodium and is carried by the female Anopheles mosquito.",
+      explanation: "A disease plus its carrier is enough. Cholera carried by contaminated water is also acceptable.",
     },
   ] satisfies (BankWritten & { topic: number })[],
   long: [

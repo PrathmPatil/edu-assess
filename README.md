@@ -49,10 +49,14 @@ Every seeded account uses the password `Pariksha#2026`. The sign-in page lists t
 | Neelam Shah | neelam.shah@pariksha.test | Parent of Aarav, Riverside |
 | Sana Qureshi | sana.qureshi@pariksha.test | Invigilator, Riverside |
 | Fatima Rahman | fatima.rahman@pariksha.test | School admin, Greenfield |
+| Leela Thomas | leela.thomas@pariksha.test | Examination controller, Greenfield |
 | Joseph Mathew | joseph.mathew@pariksha.test | Teacher, Greenfield |
-| Diya Nair | diya.nair@pariksha.test | Student, Greenfield |
+| Diya Nair | diya.nair@pariksha.test | Student, Greenfield, Class 8 B |
+| Arjun Menon | arjun.menon@pariksha.test | Student, Greenfield, Class 8 B |
+| Meher Khan | meher.khan@pariksha.test | Student, Greenfield, Class 8 B |
+| Kabir Das | kabir.das@pariksha.test | Student, Greenfield, Class 8 B |
 
-Riverside has viva and practicals on, a parent portal, a live Motion unit test, a Motion checkpoint waiting for one written mark, a Polynomials paper in review, and a Programming Language draft for Class 9 A and Class 10 A. Greenfield has the same two programming drafts, plus a draft science paper, and those extra desks off. The two schools cannot see each other’s papers.
+Riverside has viva and practicals on, a parent portal, a live Motion unit test, a Motion checkpoint waiting for one written mark, a Polynomials paper in review, and a Programming Language draft for Class 9 A and Class 10 A. Greenfield has an examination controller, four students in Class 8 B, a science question bank, a draft science paper, and the same two programming drafts. Viva, practicals, and the parent portal are off there. The two schools cannot see each other’s papers.
 
 ## Tests
 

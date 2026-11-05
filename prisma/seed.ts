@@ -377,7 +377,7 @@ async function main() {
   })
   const topicIds = [crop.id, microbes.id]
   const josephAccount = account("joseph.mathew@pariksha.test")
-  const diyaAccount = account("diya.nair@pariksha.test")
+  const leelaAccount = account("leela.thomas@pariksha.test")
   await createPerson(fatima, {
     name: josephAccount.name,
     email: josephAccount.email,
@@ -385,13 +385,27 @@ async function main() {
     password: DEMO_PASSWORD,
   })
   await createPerson(fatima, {
-    name: diyaAccount.name,
-    email: diyaAccount.email,
-    role: "STUDENT",
+    name: leelaAccount.name,
+    email: leelaAccount.email,
+    role: "EXAM_CONTROLLER",
     password: DEMO_PASSWORD,
-    classSectionId: class8.id,
-    rollNumber: "7",
   })
+  for (const student of [
+    { email: "diya.nair@pariksha.test", rollNumber: "7" },
+    { email: "arjun.menon@pariksha.test", rollNumber: "12" },
+    { email: "meher.khan@pariksha.test", rollNumber: "18" },
+    { email: "kabir.das@pariksha.test", rollNumber: "21" },
+  ]) {
+    const studentAccount = account(student.email)
+    await createPerson(fatima, {
+      name: studentAccount.name,
+      email: studentAccount.email,
+      role: "STUDENT",
+      password: DEMO_PASSWORD,
+      classSectionId: class8.id,
+      rollNumber: student.rollNumber,
+    })
+  }
   const josephUser = await getDb().user.findUniqueOrThrow({
     where: { email: josephAccount.email },
   })

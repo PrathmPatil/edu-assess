@@ -57,6 +57,12 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     school: "Greenfield Academy",
   },
   {
+    name: "Leela Thomas",
+    email: "leela.thomas@pariksha.test",
+    role: "Examination controller",
+    school: "Greenfield Academy",
+  },
+  {
     name: "Joseph Mathew",
     email: "joseph.mathew@pariksha.test",
     role: "Teacher",
@@ -65,6 +71,24 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
   {
     name: "Diya Nair",
     email: "diya.nair@pariksha.test",
+    role: "Student",
+    school: "Greenfield Academy",
+  },
+  {
+    name: "Arjun Menon",
+    email: "arjun.menon@pariksha.test",
+    role: "Student",
+    school: "Greenfield Academy",
+  },
+  {
+    name: "Meher Khan",
+    email: "meher.khan@pariksha.test",
+    role: "Student",
+    school: "Greenfield Academy",
+  },
+  {
+    name: "Kabir Das",
+    email: "kabir.das@pariksha.test",
     role: "Student",
     school: "Greenfield Academy",
   },
