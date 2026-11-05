@@ -156,7 +156,9 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
   }, [data.durationMinutes, data.examId, data.expiresAt, data.mode])
 
   const timeUp = data.mode !== "preview" && remaining !== null && remaining <= 0
-  const frozen = locked || timeUp
+  // A practice clock lives in this browser. Reaching zero must not close the code box,
+  // or the next visit cannot type. An official exam still closes the box when time ends.
+  const frozen = locked || (data.mode === "exam" && timeUp)
 
   useEffect(() => {
     if (!languageOpen) return
@@ -357,7 +359,7 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
         setError(body?.error || "The paper was not submitted.")
         return
       }
-      setLocked(true)
+      if (body?.official) setLocked(true)
       setConfirming(false)
       router.push(`${pathname}?submitted=1`)
       return
@@ -426,7 +428,7 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
       ) : null}
       {notice || timeUp ? (
         <p role="status" className="border-b border-border bg-card px-3 py-2 text-sm text-primary">
-          {timeUp ? "Time is up." : notice}
+          {timeUp ? (data.mode === "exam" ? "Time is up. The code box is closed." : "Practice time is over. You can keep writing.") : notice}
           {savedAt && !timeUp ? ` ${savedAt} IST` : ""}
         </p>
       ) : null}

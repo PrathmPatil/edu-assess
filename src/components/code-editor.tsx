@@ -45,7 +45,7 @@ export function CodeEditor({
             target.selectionEnd = start + 2
           })
         }}
-        className="min-h-0 w-full flex-1 resize-none bg-transparent px-3 py-3 font-mono text-sm leading-6 outline-none"
+        className={`min-h-0 w-full flex-1 resize-none bg-transparent px-3 py-3 font-mono text-sm leading-6 outline-none ${readOnly ? "cursor-default" : "cursor-text"}`}
       />
     </div>
   )

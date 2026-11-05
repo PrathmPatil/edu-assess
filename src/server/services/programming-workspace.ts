@@ -153,8 +153,7 @@ export async function loadProgrammingWorkspace(actor: Actor, examId: string): Pr
   const drafts = await getDb().programmingDraft.findMany({
     where: { organizationId, userId: actor.userId, examId: exam.id },
   })
-  const submitted = drafts.some((draft) => draft.submittedAt)
-  const locked = access.locked || (access.mode === "practice" && submitted)
+  const locked = access.locked
   const indexes = problemIndexes(exam.items)
   const questions = indexes.map((problemIndex, index) => {
     const problem = PROGRAMMING_PROBLEMS[problemIndex]
@@ -239,6 +238,12 @@ export async function saveProgrammingDraft(
     },
     update: { language: input.language, files, handedInAt },
   })
+  if (workspace.mode === "practice") {
+    await getDb().programmingDraft.updateMany({
+      where: { userId: actor.userId, examId: workspace.examId, submittedAt: { not: null } },
+      data: { submittedAt: null },
+    })
+  }
   if (workspace.mode === "exam" && workspace.attemptId) {
     await saveAnswer(actor, {
       attemptId: workspace.attemptId,

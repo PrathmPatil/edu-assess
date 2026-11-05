@@ -3,7 +3,6 @@ import vm from "node:vm"
 import { beforeEach, describe, expect, it } from "vitest"
 import type { Actor } from "@/server/actor"
 import { getDb } from "@/server/db"
-import { AppError } from "@/server/errors"
 import { judgeCase, PROGRAMMING_PROBLEMS, readReturned } from "@/lib/programming-problems"
 import { hashPassword } from "@/server/passwords"
 import { PROGRAMMING_QUESTIONS } from "@/server/programming-catalog"
@@ -193,16 +192,19 @@ describe("coding workspace", () => {
         files: { python: "pass", javascript: "", java: "", cpp: "" },
       })),
     })
-    const locked = await loadProgrammingWorkspace(student, examId)
-    expect(locked.locked).toBe(true)
-    await expect(
-      saveProgrammingDraft(student, {
-        examId,
-        examQuestionId: workspace.questions[0]!.examQuestionId,
-        language: "python",
-        files: { python: "changed", javascript: "", java: "", cpp: "" },
-      }),
-    ).rejects.toBeInstanceOf(AppError)
+    const submitted = await loadProgrammingWorkspace(student, examId)
+    expect(submitted.locked).toBe(false)
+    const rewritten = await saveProgrammingDraft(student, {
+      examId,
+      examQuestionId: workspace.questions[0]!.examQuestionId,
+      language: "python",
+      files: { python: "changed", javascript: "", java: "", cpp: "" },
+    })
+    expect(rewritten.savedAt).toBeTruthy()
+    const again = await loadProgrammingWorkspace(student, examId)
+    expect(again.locked).toBe(false)
+    const first = again.drafts.find((draft) => draft.examQuestionId === workspace.questions[0]!.examQuestionId)
+    expect(first?.files.python).toContain("changed")
 
     const outsider = await createSchool(platform, {
       name: "Other Coding",
