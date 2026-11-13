@@ -658,6 +658,33 @@ export async function listPeople(actor: Actor) {
   })
 }
 
+export async function activatePerson(actor: Actor, userId: string) {
+  assertPermission(actor.role, "user.deactivate")
+  const organizationId = (await liveOrganization(actor)).id
+  const membership = await getDb().roleAssignment.findFirst({
+    where: { organizationId, userId, active: true },
+    include: { user: true },
+  })
+  if (!membership) throw new AppError("NOT_FOUND", "Person not found.")
+  if (membership.user.status === "ACTIVE") {
+    throw new AppError("VALIDATION", "This account is already active.")
+  }
+  await getDb().$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: userId },
+      data: { status: "ACTIVE" },
+    })
+    await writeAudit(tx, {
+      organizationId,
+      actorId: actor.userId,
+      action: "user.activate",
+      targetType: "user",
+      targetId: userId,
+      metadata: { email: membership.user.email },
+    })
+  })
+}
+
 export async function deactivatePerson(actor: Actor, userId: string) {
   assertPermission(actor.role, "user.deactivate")
   const organizationId = (await liveOrganization(actor)).id

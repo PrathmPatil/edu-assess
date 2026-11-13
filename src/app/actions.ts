@@ -25,6 +25,7 @@ import {
   createPerson,
   createSubject,
   createTopic,
+  activatePerson,
   deactivatePerson,
   updatePerson,
   enrollStudent,
@@ -225,6 +226,14 @@ export async function updatePersonAction(_state: ActionState, formData: FormData
       classSectionId: field(formData, "classSectionId") || undefined,
       rollNumber: field(formData, "rollNumber") || undefined,
     })
+    redirect(peopleListPath(formData))
+  })
+}
+
+export async function activateAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const actor = await requireActor()
+    await activatePerson(actor, field(formData, "userId"))
     redirect(peopleListPath(formData))
   })
 }

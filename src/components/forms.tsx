@@ -23,6 +23,7 @@ function confirmCopy(message: string) {
 }
 
 function confirmLabel(title: string) {
+  if (/^activate/i.test(title)) return "Activate"
   if (/^deactivate/i.test(title)) return "Deactivate"
   if (/^delete/i.test(title)) return "Delete"
   if (/^close/i.test(title)) return "Close exam"

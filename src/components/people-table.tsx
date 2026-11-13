@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
-import { deactivateAction, updatePersonAction } from "@/app/actions"
+import { activateAction, deactivateAction, updatePersonAction } from "@/app/actions"
 import { ActionForm, Field, Select, SubmitButton } from "@/components/forms"
 import { Button } from "@/components/ui/button"
 import {
@@ -174,25 +174,27 @@ export function PeopleTable({
                         {row.status === "Active" && !row.self ? (
                           <ActionForm
                             action={deactivateAction}
-                            confirm={`Delete ${row.name}? They will not be able to sign in. Exam records stay.`}
+                            confirm={`Deactivate ${row.name}? They will not be able to sign in. Exam records stay.`}
                           >
                             <input type="hidden" name="userId" value={row.userId} />
                             <FilterFields query={query} role={role} status={status} />
-                            <SubmitButton variant="outline" pendingLabel="Deleting…">
-                              Delete
+                            <SubmitButton variant="outline" pendingLabel="Deactivating…">
+                              Deactivate
                             </SubmitButton>
                           </ActionForm>
-                        ) : (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            disabled
-                            className="h-10"
-                            title={row.self ? "You cannot delete your own account." : "This account is already deactivated."}
+                        ) : null}
+                        {row.status === "Deactivated" ? (
+                          <ActionForm
+                            action={activateAction}
+                            confirm={`Activate ${row.name}? They will be able to sign in again.`}
                           >
-                            Delete
-                          </Button>
-                        )}
+                            <input type="hidden" name="userId" value={row.userId} />
+                            <FilterFields query={query} role={role} status={status} />
+                            <SubmitButton variant="outline" pendingLabel="Activating…">
+                              Activate
+                            </SubmitButton>
+                          </ActionForm>
+                        ) : null}
                       </div>
                     ) : (
                       "—"
