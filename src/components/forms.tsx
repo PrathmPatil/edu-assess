@@ -1,9 +1,33 @@
 "use client"
 
-import { createContext, useActionState, useContext, type ReactNode } from "react"
+import { createContext, useActionState, useContext, useRef, useState, type ReactNode } from "react"
 import { useFormStatus } from "react-dom"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import type { ActionState } from "@/server/action"
+
+function confirmCopy(message: string) {
+  const mark = message.indexOf("?")
+  if (mark === -1) return { title: "Please confirm", detail: message }
+  return {
+    title: message.slice(0, mark + 1).trim(),
+    detail: message.slice(mark + 1).trim(),
+  }
+}
+
+function confirmLabel(title: string) {
+  if (/^deactivate/i.test(title)) return "Deactivate"
+  if (/^close/i.test(title)) return "Close exam"
+  if (/^replace/i.test(title)) return "Replace question"
+  return "Confirm"
+}
 
 export const FieldErrorContext = createContext<Record<string, string>>({})
 const EMPTY_FIELD_ERRORS: Record<string, string> = {}
@@ -26,15 +50,26 @@ export function ActionForm({
   noValidate?: boolean
 }) {
   const [state, formAction] = useActionState(action, null)
+  const [confirming, setConfirming] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
+  const skipConfirm = useRef(false)
   const fieldErrors = state?.fieldErrors ?? EMPTY_FIELD_ERRORS
   const hasFieldErrors = Object.keys(fieldErrors).length > 0
+  const prompt = confirm ? confirmCopy(confirm) : null
+  const destructive = prompt ? /^(deactivate|close|cancel|delete)/i.test(prompt.title) : false
   return (
     <form
+      ref={formRef}
       action={formAction}
       className={className}
       noValidate={noValidate}
       onSubmit={(event) => {
-        if (confirm && !window.confirm(confirm)) event.preventDefault()
+        if (!confirm || skipConfirm.current) {
+          skipConfirm.current = false
+          return
+        }
+        event.preventDefault()
+        setConfirming(true)
       }}
     >
       <FieldErrorContext.Provider value={fieldErrors}>
@@ -54,6 +89,33 @@ export function ActionForm({
         <p role="status" className="text-sm text-primary">
           {state.notice}
         </p>
+      ) : null}
+      {prompt ? (
+        <Dialog open={confirming} onOpenChange={setConfirming}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>{prompt.title}</DialogTitle>
+              {prompt.detail ? <DialogDescription>{prompt.detail}</DialogDescription> : null}
+            </DialogHeader>
+            <DialogFooter>
+              <Button type="button" variant="outline" className="h-10" onClick={() => setConfirming(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant={destructive ? "destructive" : "default"}
+                className="h-10"
+                onClick={() => {
+                  skipConfirm.current = true
+                  setConfirming(false)
+                  formRef.current?.requestSubmit()
+                }}
+              >
+                {confirmLabel(prompt.title)}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       ) : null}
     </form>
   )
