@@ -35,7 +35,7 @@ async function People({
         <div>
           <h1 className="font-heading text-3xl">People</h1>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-            A school admin adds a student here, into a class. That class is who receives a paper when the examination controller opens it. Activate and deactivate control sign-in. Delete removes the person from the school.
+            A school admin adds a student here, into a class. That class is who receives a paper when the examination controller opens it. The status switch turns sign-in on or off. Delete removes the person from the school.
           </p>
         </div>
         {workspace.canManagePeople ? (

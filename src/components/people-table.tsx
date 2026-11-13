@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
+import { useFormStatus } from "react-dom"
 import { activateAction, deactivateAction, deletePersonAction, updatePersonAction } from "@/app/actions"
 import { ActionForm, Field, Select, SubmitButton } from "@/components/forms"
 import { Button } from "@/components/ui/button"
@@ -151,7 +152,6 @@ export function PeopleTable({
                 <th className="whitespace-nowrap px-3 py-2 font-medium">Roll</th>
                 <th className="whitespace-nowrap px-3 py-2 font-medium">Status</th>
                 <th className="whitespace-nowrap px-3 py-2 font-medium">Update</th>
-                <th className="whitespace-nowrap px-3 py-2 font-medium">Account</th>
                 <th className="whitespace-nowrap px-3 py-2 font-medium">Delete</th>
               </tr>
             </thead>
@@ -163,7 +163,31 @@ export function PeopleTable({
                   <td className="whitespace-nowrap px-3 py-3">{row.roleLabel}</td>
                   <td className="whitespace-nowrap px-3 py-3">{row.className || "—"}</td>
                   <td className="whitespace-nowrap px-3 py-3">{row.rollNumber || "—"}</td>
-                  <td className="whitespace-nowrap px-3 py-3">{row.status}</td>
+                  <td className="whitespace-nowrap px-3 py-3">
+                    {canManage ? (
+                      <ActionForm
+                        action={row.status === "Active" ? deactivateAction : activateAction}
+                        className="flex items-center gap-2"
+                      >
+                        <input type="hidden" name="userId" value={row.userId} />
+                        <FilterFields query={query} role={role} status={status} />
+                        <StatusToggle
+                          active={row.status === "Active"}
+                          label={
+                            row.self
+                              ? `${row.name} is active`
+                              : row.status === "Active"
+                                ? `Deactivate ${row.name}`
+                                : `Activate ${row.name}`
+                          }
+                          disabled={row.self}
+                        />
+                        <span>{row.status}</span>
+                      </ActionForm>
+                    ) : (
+                      row.status
+                    )}
+                  </td>
                   <td className="whitespace-nowrap px-3 py-3">
                     {canManage ? (
                       <UpdatePerson
@@ -172,33 +196,6 @@ export function PeopleTable({
                         classes={classes}
                         filters={{ query, role, status }}
                       />
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-3">
-                    {canManage && row.status === "Active" && !row.self ? (
-                      <ActionForm
-                        action={deactivateAction}
-                        confirm={`Deactivate ${row.name}? They will not be able to sign in. Exam records stay.`}
-                      >
-                        <input type="hidden" name="userId" value={row.userId} />
-                        <FilterFields query={query} role={role} status={status} />
-                        <SubmitButton variant="outline" pendingLabel="Deactivating…">
-                          Deactivate
-                        </SubmitButton>
-                      </ActionForm>
-                    ) : canManage && row.status === "Deactivated" ? (
-                      <ActionForm
-                        action={activateAction}
-                        confirm={`Activate ${row.name}? They will be able to sign in again.`}
-                      >
-                        <input type="hidden" name="userId" value={row.userId} />
-                        <FilterFields query={query} role={role} status={status} />
-                        <SubmitButton variant="outline" pendingLabel="Activating…">
-                          Activate
-                        </SubmitButton>
-                      </ActionForm>
                     ) : (
                       "—"
                     )}
@@ -226,6 +223,28 @@ export function PeopleTable({
         </div>
       )}
     </div>
+  )
+}
+
+function StatusToggle({ active, label, disabled }: { active: boolean; label: string; disabled?: boolean }) {
+  const { pending } = useFormStatus()
+  return (
+    <button
+      type="submit"
+      role="switch"
+      aria-checked={active}
+      aria-label={label}
+      disabled={disabled || pending}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+        active ? "bg-primary" : "bg-[#d5d5d0]"
+      } ${disabled || pending ? "cursor-not-allowed" : "cursor-pointer"} ${pending ? "opacity-60" : ""}`}
+    >
+      <span
+        className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${
+          active ? "translate-x-5" : "translate-x-0.5"
+        }`}
+      />
+    </button>
   )
 }
 
