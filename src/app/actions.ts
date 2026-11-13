@@ -26,6 +26,7 @@ import {
   createSubject,
   createTopic,
   deactivatePerson,
+  updatePerson,
   enrollStudent,
   updateSchoolSettings,
 } from "@/server/services/academic"
@@ -197,6 +198,22 @@ export async function createPersonAction(_state: ActionState, formData: FormData
       rollNumber: field(formData, "rollNumber") || undefined,
       studentId: field(formData, "studentId") || undefined,
     })
+    redirect("/school/people")
+  })
+}
+
+export async function updatePersonAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const actor = await requireActor()
+    await updatePerson(actor, {
+      userId: field(formData, "userId"),
+      name: field(formData, "name"),
+      email: field(formData, "email"),
+      password: field(formData, "password"),
+      classSectionId: field(formData, "classSectionId") || undefined,
+      rollNumber: field(formData, "rollNumber") || undefined,
+    })
+    revalidatePath("/school/people")
     redirect("/school/people")
   })
 }

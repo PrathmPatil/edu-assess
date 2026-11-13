@@ -540,6 +540,112 @@ export async function createPerson(
   }
 }
 
+const updatePersonSchema = z.object({
+  userId: z.uuid("Choose a person."),
+  name: z.string().trim().min(2, "Enter a name.").max(80),
+  email: z.email("Enter a valid email."),
+  password: z
+    .string()
+    .trim()
+    .refine((value) => value.length === 0 || (value.length >= 8 && /[A-Za-z]/.test(value) && /[0-9]/.test(value)), {
+      message: "Use at least 8 characters, with a letter and a number.",
+    }),
+  classSectionId: z.string().optional(),
+  rollNumber: z.string().optional(),
+})
+
+export async function updatePerson(actor: Actor, input: z.input<typeof updatePersonSchema>) {
+  assertPermission(actor.role, "user.update")
+  const organizationId = (await liveOrganization(actor)).id
+  const parsed = updatePersonSchema.safeParse(input)
+  if (!parsed.success) {
+    invalid(parsed.error, {
+      name: "Name",
+      email: "Email",
+      password: "Password",
+      classSectionId: "Class",
+      rollNumber: "Roll number",
+    })
+  }
+  const membership = await getDb().roleAssignment.findFirst({
+    where: { organizationId, userId: parsed.data.userId, active: true },
+  })
+  if (!membership) throw new AppError("NOT_FOUND", "Person not found.")
+  const email = parsed.data.email.toLowerCase()
+  const taken = await getDb().user.findFirst({
+    where: { email, NOT: { id: parsed.data.userId } },
+  })
+  if (taken) {
+    throw new AppError("CONFLICT", "Email: That email already belongs to an account.", {
+      email: "That email already belongs to an account.",
+    })
+  }
+  let classSection: { id: string; academicYearId: string } | null = null
+  let rollNumber = ""
+  if (membership.role === "STUDENT") {
+    rollNumber = parsed.data.rollNumber?.trim() ?? ""
+    if (!parsed.data.classSectionId || !rollNumber) {
+      const fields: Record<string, string> = {}
+      if (!parsed.data.classSectionId) fields.classSectionId = "Choose a class."
+      if (!rollNumber) fields.rollNumber = "Enter a roll number."
+      throw new AppError("VALIDATION", "Students need a class and a roll number.", fields)
+    }
+    classSection = await getDb().classSection.findFirst({
+      where: { id: parsed.data.classSectionId, organizationId },
+    })
+    if (!classSection) throw new AppError("NOT_FOUND", "Class not found.")
+  }
+  const passwordHash = parsed.data.password ? await hashPassword(parsed.data.password) : null
+  try {
+    await getDb().$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: parsed.data.userId },
+        data: {
+          name: parsed.data.name,
+          email,
+          ...(passwordHash ? { passwordHash } : {}),
+        },
+      })
+      if (classSection) {
+        const seats = await tx.enrollment.findMany({
+          where: { organizationId, studentId: parsed.data.userId },
+        })
+        const seat = seats.find((item) => item.academicYearId === classSection.academicYearId) ?? seats[0]
+        if (seat) {
+          await tx.enrollment.update({
+            where: { id: seat.id },
+            data: {
+              classSectionId: classSection.id,
+              academicYearId: classSection.academicYearId,
+              rollNumber,
+            },
+          })
+        } else {
+          await tx.enrollment.create({
+            data: {
+              organizationId,
+              academicYearId: classSection.academicYearId,
+              classSectionId: classSection.id,
+              studentId: parsed.data.userId,
+              rollNumber,
+            },
+          })
+        }
+      }
+      await writeAudit(tx, {
+        organizationId,
+        actorId: actor.userId,
+        action: "user.update",
+        targetType: "user",
+        targetId: parsed.data.userId,
+        metadata: { email, role: membership.role },
+      })
+    })
+  } catch (error) {
+    rethrowFieldConflict(error, "rollNumber", "That roll number is already used in the class.")
+  }
+}
+
 export async function listPeople(actor: Actor) {
   assertPermission(actor.role, "user.view")
   const organizationId = requireOrg(actor)

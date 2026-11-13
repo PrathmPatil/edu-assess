@@ -24,6 +24,7 @@ function confirmCopy(message: string) {
 
 function confirmLabel(title: string) {
   if (/^deactivate/i.test(title)) return "Deactivate"
+  if (/^delete/i.test(title)) return "Delete"
   if (/^close/i.test(title)) return "Close exam"
   if (/^replace/i.test(title)) return "Replace question"
   return "Confirm"
@@ -56,7 +57,7 @@ export function ActionForm({
   const fieldErrors = state?.fieldErrors ?? EMPTY_FIELD_ERRORS
   const hasFieldErrors = Object.keys(fieldErrors).length > 0
   const prompt = confirm ? confirmCopy(confirm) : null
-  const destructive = prompt ? /^(deactivate|close|cancel|delete)/i.test(prompt.title) : false
+  const destructive = prompt ? /^(deactivate|delete|close|cancel)/i.test(prompt.title) : false
   return (
     <form
       ref={formRef}
