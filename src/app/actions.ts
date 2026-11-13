@@ -27,6 +27,7 @@ import {
   createTopic,
   activatePerson,
   deactivatePerson,
+  deletePerson,
   updatePerson,
   enrollStudent,
   updateSchoolSettings,
@@ -234,6 +235,14 @@ export async function activateAction(_state: ActionState, formData: FormData): P
   return runAction(async () => {
     const actor = await requireActor()
     await activatePerson(actor, field(formData, "userId"))
+    redirect(peopleListPath(formData))
+  })
+}
+
+export async function deletePersonAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const actor = await requireActor()
+    await deletePerson(actor, field(formData, "userId"))
     redirect(peopleListPath(formData))
   })
 }

@@ -1,4 +1,4 @@
-import type { Role } from "@prisma/client"
+import { Prisma, type Role } from "@prisma/client"
 import { z } from "zod"
 import { byChapter } from "@/lib/chapters"
 import type { Actor } from "@/server/actor"
@@ -724,6 +724,67 @@ export async function deactivatePerson(actor: Actor, userId: string) {
       metadata: { email: membership.user.email },
     })
   })
+}
+
+export async function deletePerson(actor: Actor, userId: string) {
+  assertPermission(actor.role, "user.deactivate")
+  const organizationId = (await liveOrganization(actor)).id
+  if (userId === actor.userId) {
+    throw new AppError("VALIDATION", "You cannot delete your own account.")
+  }
+  const membership = await getDb().roleAssignment.findFirst({
+    where: { organizationId, userId, active: true },
+    include: { user: true },
+  })
+  if (!membership) throw new AppError("NOT_FOUND", "Person not found.")
+  const adminCount = await getDb().roleAssignment.count({
+    where: {
+      organizationId,
+      role: "SCHOOL_ADMIN",
+      active: true,
+      user: { status: "ACTIVE" },
+    },
+  })
+  if (membership.role === "SCHOOL_ADMIN" && membership.user.status === "ACTIVE" && adminCount <= 1) {
+    throw new AppError("VALIDATION", "A school needs at least one active school admin.")
+  }
+  try {
+    await getDb().$transaction(async (tx) => {
+      await tx.exam.updateMany({
+        where: { createdById: userId },
+        data: { createdById: actor.userId },
+      })
+      await tx.classProject.updateMany({
+        where: { createdById: userId },
+        data: { createdById: actor.userId },
+      })
+      await tx.deletionRequest.updateMany({
+        where: { requestedById: userId },
+        data: { requestedById: actor.userId },
+      })
+      await tx.gradeEntry.updateMany({
+        where: { reviewerId: userId },
+        data: { reviewerId: null },
+      })
+      await tx.projectMessage.deleteMany({ where: { authorId: userId } })
+      await tx.examAttempt.deleteMany({ where: { studentId: userId } })
+      await tx.auditLog.deleteMany({ where: { actorId: userId } })
+      await writeAudit(tx, {
+        organizationId,
+        actorId: actor.userId,
+        action: "user.delete",
+        targetType: "user",
+        targetId: userId,
+        metadata: { email: membership.user.email, name: membership.user.name },
+      })
+      await tx.user.delete({ where: { id: userId } })
+    })
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2003" || error.code === "P2002")) {
+      throw new AppError("CONFLICT", "This person could not be removed. Deactivate them instead.")
+    }
+    throw error
+  }
 }
 
 const settingsSchema = z.object({

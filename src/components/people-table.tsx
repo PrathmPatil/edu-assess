@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
-import { activateAction, deactivateAction, updatePersonAction } from "@/app/actions"
+import { activateAction, deactivateAction, deletePersonAction, updatePersonAction } from "@/app/actions"
 import { ActionForm, Field, Select, SubmitButton } from "@/components/forms"
 import { Button } from "@/components/ui/button"
 import {
@@ -150,7 +150,9 @@ export function PeopleTable({
                 <th className="whitespace-nowrap px-3 py-2 font-medium">Class</th>
                 <th className="whitespace-nowrap px-3 py-2 font-medium">Roll</th>
                 <th className="whitespace-nowrap px-3 py-2 font-medium">Status</th>
-                <th className="whitespace-nowrap px-3 py-2 font-medium">Actions</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">Update</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">Account</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">Delete</th>
               </tr>
             </thead>
             <tbody>
@@ -164,38 +166,55 @@ export function PeopleTable({
                   <td className="whitespace-nowrap px-3 py-3">{row.status}</td>
                   <td className="whitespace-nowrap px-3 py-3">
                     {canManage ? (
-                      <div className="flex flex-wrap gap-2">
-                        <UpdatePerson
-                          key={`${row.id}-${row.name}-${row.email}-${row.classSectionId}-${row.rollNumber}-${row.status}`}
-                          row={row}
-                          classes={classes}
-                          filters={{ query, role, status }}
-                        />
-                        {row.status === "Active" && !row.self ? (
-                          <ActionForm
-                            action={deactivateAction}
-                            confirm={`Deactivate ${row.name}? They will not be able to sign in. Exam records stay.`}
-                          >
-                            <input type="hidden" name="userId" value={row.userId} />
-                            <FilterFields query={query} role={role} status={status} />
-                            <SubmitButton variant="outline" pendingLabel="Deactivating…">
-                              Deactivate
-                            </SubmitButton>
-                          </ActionForm>
-                        ) : null}
-                        {row.status === "Deactivated" ? (
-                          <ActionForm
-                            action={activateAction}
-                            confirm={`Activate ${row.name}? They will be able to sign in again.`}
-                          >
-                            <input type="hidden" name="userId" value={row.userId} />
-                            <FilterFields query={query} role={role} status={status} />
-                            <SubmitButton variant="outline" pendingLabel="Activating…">
-                              Activate
-                            </SubmitButton>
-                          </ActionForm>
-                        ) : null}
-                      </div>
+                      <UpdatePerson
+                        key={`${row.id}-${row.name}-${row.email}-${row.classSectionId}-${row.rollNumber}-${row.status}`}
+                        row={row}
+                        classes={classes}
+                        filters={{ query, role, status }}
+                      />
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3">
+                    {canManage && row.status === "Active" && !row.self ? (
+                      <ActionForm
+                        action={deactivateAction}
+                        confirm={`Deactivate ${row.name}? They will not be able to sign in. Exam records stay.`}
+                      >
+                        <input type="hidden" name="userId" value={row.userId} />
+                        <FilterFields query={query} role={role} status={status} />
+                        <SubmitButton variant="outline" pendingLabel="Deactivating…">
+                          Deactivate
+                        </SubmitButton>
+                      </ActionForm>
+                    ) : canManage && row.status === "Deactivated" ? (
+                      <ActionForm
+                        action={activateAction}
+                        confirm={`Activate ${row.name}? They will be able to sign in again.`}
+                      >
+                        <input type="hidden" name="userId" value={row.userId} />
+                        <FilterFields query={query} role={role} status={status} />
+                        <SubmitButton variant="outline" pendingLabel="Activating…">
+                          Activate
+                        </SubmitButton>
+                      </ActionForm>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3">
+                    {canManage && !row.self ? (
+                      <ActionForm
+                        action={deletePersonAction}
+                        confirm={`Delete ${row.name}? This removes them from the school and cannot be undone.`}
+                      >
+                        <input type="hidden" name="userId" value={row.userId} />
+                        <FilterFields query={query} role={role} status={status} />
+                        <SubmitButton variant="outline" pendingLabel="Deleting…">
+                          Delete
+                        </SubmitButton>
+                      </ActionForm>
                     ) : (
                       "—"
                     )}
