@@ -202,6 +202,18 @@ export async function createPersonAction(_state: ActionState, formData: FormData
   })
 }
 
+function peopleListPath(formData: FormData) {
+  const params = new URLSearchParams()
+  const q = field(formData, "returnQuery")
+  const role = field(formData, "returnRole")
+  const status = field(formData, "returnStatus")
+  if (q) params.set("q", q)
+  if (role && role !== "all") params.set("role", role)
+  if (status && status !== "all") params.set("status", status)
+  const search = params.toString()
+  return search ? `/school/people?${search}` : "/school/people"
+}
+
 export async function updatePersonAction(_state: ActionState, formData: FormData): Promise<ActionState> {
   return runAction(async () => {
     const actor = await requireActor()
@@ -213,16 +225,16 @@ export async function updatePersonAction(_state: ActionState, formData: FormData
       classSectionId: field(formData, "classSectionId") || undefined,
       rollNumber: field(formData, "rollNumber") || undefined,
     })
-    revalidatePath("/school/people")
-    redirect("/school/people")
+    redirect(peopleListPath(formData))
   })
 }
 
 export async function deactivateAction(_state: ActionState, formData: FormData): Promise<ActionState> {
-  return done(async () => {
+  return runAction(async () => {
     const actor = await requireActor()
     await deactivatePerson(actor, field(formData, "userId"))
-  }, "Account deactivated.")
+    redirect(peopleListPath(formData))
+  })
 }
 
 export async function updateSettingsAction(_state: ActionState, formData: FormData): Promise<ActionState> {

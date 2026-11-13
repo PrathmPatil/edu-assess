@@ -9,15 +9,24 @@ import { getWorkspace, listPeople } from "@/server/services/academic"
 
 export const metadata = { title: "People" }
 
-export default function PeoplePage() {
+export default function PeoplePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ role?: string; status?: string; q?: string }>
+}) {
   return (
     <Suspense fallback={<p className="text-sm text-muted-foreground">Loading people…</p>}>
-      <People />
+      <People searchParams={searchParams} />
     </Suspense>
   )
 }
 
-async function People() {
+async function People({
+  searchParams,
+}: {
+  searchParams: Promise<{ role?: string; status?: string; q?: string }>
+}) {
+  const params = await searchParams
   const actor = await requireActor(["SCHOOL_ADMIN", "PRINCIPAL", "ACADEMIC_COORDINATOR"])
   const [people, workspace] = await Promise.all([listPeople(actor), getWorkspace(actor)])
   return (
@@ -42,6 +51,9 @@ async function People() {
         </p>
       ) : (
         <PeopleTable
+          initialQuery={params.q ?? ""}
+          initialRole={params.role ?? "all"}
+          initialStatus={params.status ?? "all"}
           canManage={workspace.canManagePeople}
           classes={workspace.classes.map((item) => ({
             id: item.id,

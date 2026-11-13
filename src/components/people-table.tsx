@@ -1,5 +1,6 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
 import { deactivateAction, updatePersonAction } from "@/app/actions"
 import { ActionForm, Field, Select, SubmitButton } from "@/components/forms"
@@ -32,14 +33,20 @@ export function PeopleTable({
   rows,
   classes,
   canManage,
+  initialQuery = "",
+  initialRole = "all",
+  initialStatus = "all",
 }: {
   rows: PeopleRow[]
   classes: { id: string; label: string }[]
   canManage: boolean
+  initialQuery?: string
+  initialRole?: string
+  initialStatus?: string
 }) {
-  const [query, setQuery] = useState("")
-  const [role, setRole] = useState("all")
-  const [status, setStatus] = useState("all")
+  const [query, setQuery] = useState(initialQuery)
+  const [role, setRole] = useState(initialRole)
+  const [status, setStatus] = useState(initialStatus)
   const roles = useMemo(
     () => [...new Set(rows.map((row) => row.roleLabel))].sort((a, b) => a.localeCompare(b)),
     [rows],
@@ -54,6 +61,21 @@ export function PeopleTable({
     })
   }, [query, role, rows, status])
   const filtering = query.trim() !== "" || role !== "all" || status !== "all"
+  const router = useRouter()
+  function remember(next: { query?: string; role?: string; status?: string }) {
+    const nextQuery = next.query ?? query
+    const nextRole = next.role ?? role
+    const nextStatus = next.status ?? status
+    if (next.query !== undefined) setQuery(nextQuery)
+    if (next.role !== undefined) setRole(nextRole)
+    if (next.status !== undefined) setStatus(nextStatus)
+    const params = new URLSearchParams()
+    if (nextQuery) params.set("q", nextQuery)
+    if (nextRole !== "all") params.set("role", nextRole)
+    if (nextStatus !== "all") params.set("status", nextStatus)
+    const search = params.toString()
+    router.replace(search ? `/school/people?${search}` : "/school/people", { scroll: false })
+  }
 
   return (
     <div className="space-y-4">
@@ -71,7 +93,7 @@ export function PeopleTable({
           </label>
           <label className="block space-y-1">
             <span className="text-xs font-medium text-muted-foreground">Role</span>
-            <Select aria-label="Role" value={role} onChange={(event) => setRole(event.target.value)}>
+            <Select aria-label="Role" value={role} onChange={(event) => remember({ role: event.target.value })}>
               <option value="all">All</option>
               {roles.map((name) => (
                 <option key={name} value={name}>
@@ -83,29 +105,25 @@ export function PeopleTable({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label="Status" className="flex flex-wrap gap-2">
-            <StatusChip label="All" count={rows.length} selected={status === "all"} onClick={() => setStatus("all")} />
+            <StatusChip label="All" count={rows.length} selected={status === "all"} onClick={() => remember({ status: "all" })} />
             <StatusChip
               label="Active"
               count={rows.filter((row) => row.status === "Active").length}
               selected={status === "Active"}
-              onClick={() => setStatus("Active")}
+              onClick={() => remember({ status: "Active" })}
             />
             <StatusChip
               label="Deactivated"
               count={rows.filter((row) => row.status === "Deactivated").length}
               selected={status === "Deactivated"}
-              onClick={() => setStatus("Deactivated")}
+              onClick={() => remember({ status: "Deactivated" })}
             />
           </div>
           {filtering ? (
             <button
               type="button"
               className="text-sm text-primary underline-offset-2 hover:underline"
-              onClick={() => {
-                setQuery("")
-                setRole("all")
-                setStatus("all")
-              }}
+              onClick={() => remember({ query: "", role: "all", status: "all" })}
             >
               Clear filters
             </button>
@@ -122,38 +140,44 @@ export function PeopleTable({
           Nothing matches these filters.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
-          <table className="w-full min-w-[52rem] text-left text-sm">
+        <div className="max-w-full overflow-x-auto rounded-xl border border-border bg-card">
+          <table className="w-max min-w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-border text-xs text-muted-foreground">
-                <th className="px-3 py-2 font-medium">Name</th>
-                <th className="px-3 py-2 font-medium">Email</th>
-                <th className="px-3 py-2 font-medium">Role</th>
-                <th className="px-3 py-2 font-medium">Class</th>
-                <th className="px-3 py-2 font-medium">Roll</th>
-                <th className="px-3 py-2 font-medium">Status</th>
-                <th className="px-3 py-2 font-medium">Actions</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">Name</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">Email</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">Role</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">Class</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">Roll</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">Status</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map((row) => (
                 <tr key={row.id} className="border-b border-border/70 last:border-0">
-                  <td className="px-3 py-3 font-medium">{row.name}</td>
-                  <td className="px-3 py-3">{row.email}</td>
-                  <td className="px-3 py-3">{row.roleLabel}</td>
-                  <td className="px-3 py-3">{row.className || "—"}</td>
-                  <td className="px-3 py-3">{row.rollNumber || "—"}</td>
-                  <td className="px-3 py-3">{row.status}</td>
-                  <td className="px-3 py-3">
+                  <td className="whitespace-nowrap px-3 py-3 font-medium">{row.name}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{row.email}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{row.roleLabel}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{row.className || "—"}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{row.rollNumber || "—"}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{row.status}</td>
+                  <td className="whitespace-nowrap px-3 py-3">
                     {canManage ? (
                       <div className="flex flex-wrap gap-2">
-                        <UpdatePerson row={row} classes={classes} />
+                        <UpdatePerson
+                          key={`${row.id}-${row.name}-${row.email}-${row.classSectionId}-${row.rollNumber}-${row.status}`}
+                          row={row}
+                          classes={classes}
+                          filters={{ query, role, status }}
+                        />
                         {row.status === "Active" && !row.self ? (
                           <ActionForm
                             action={deactivateAction}
                             confirm={`Delete ${row.name}? They will not be able to sign in. Exam records stay.`}
                           >
                             <input type="hidden" name="userId" value={row.userId} />
+                            <FilterFields query={query} role={role} status={status} />
                             <SubmitButton variant="outline" pendingLabel="Deleting…">
                               Delete
                             </SubmitButton>
@@ -184,10 +208,29 @@ export function PeopleTable({
   )
 }
 
-function UpdatePerson({ row, classes }: { row: PeopleRow; classes: { id: string; label: string }[] }) {
+function FilterFields({ query, role, status }: { query: string; role: string; status: string }) {
+  return (
+    <>
+      <input type="hidden" name="returnQuery" value={query} />
+      <input type="hidden" name="returnRole" value={role} />
+      <input type="hidden" name="returnStatus" value={status} />
+    </>
+  )
+}
+
+function UpdatePerson({
+  row,
+  classes,
+  filters,
+}: {
+  row: PeopleRow
+  classes: { id: string; label: string }[]
+  filters: { query: string; role: string; status: string }
+}) {
+  const [open, setOpen] = useState(false)
   const student = row.role === "STUDENT"
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button variant="outline" className="h-10" />}>Update</DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
@@ -198,8 +241,13 @@ function UpdatePerson({ row, classes }: { row: PeopleRow; classes: { id: string;
               : "Change the name or sign-in. Leave the password blank to keep the current one."}
           </DialogDescription>
         </DialogHeader>
-        <ActionForm action={updatePersonAction} className="grid gap-3">
+        <ActionForm
+          key={`${row.name}-${row.email}-${row.classSectionId}-${row.rollNumber}`}
+          action={updatePersonAction}
+          className="grid gap-3"
+        >
           <input type="hidden" name="userId" value={row.userId} />
+          <FilterFields query={filters.query} role={filters.role} status={filters.status} />
           <Field label="Name" name="name">
             <Input name="name" required minLength={2} defaultValue={row.name} className="h-10" />
           </Field>

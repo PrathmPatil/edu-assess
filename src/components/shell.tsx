@@ -54,7 +54,7 @@ export async function Workspace({ children }: { children: React.ReactNode }) {
         </Link>
         <SideNav items={items} />
       </aside>
-      <div>
+      <div className="min-w-0">
         <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur print:hidden">
           <div className="relative flex items-center gap-3">
             <MobileNav items={items} />
@@ -99,7 +99,7 @@ export async function Workspace({ children }: { children: React.ReactNode }) {
             </ActionForm>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-5xl px-4 py-6">{children}</main>
+        <main className="mx-auto w-full min-w-0 max-w-5xl px-4 py-6">{children}</main>
       </div>
     </div>
   )
