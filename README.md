@@ -58,13 +58,18 @@ Every seeded account uses the password `Pariksha#2026`. The sign-in page lists t
 
 Riverside has viva and practicals on, a parent portal, a live Motion unit test, a Motion checkpoint waiting for one written mark, a Polynomials paper in review, and a Programming Language draft for Class 9 A and Class 10 A. Greenfield has an examination controller, four students in Class 8 B, a science question bank, a science practice paper approved and scheduled for 1 June 2027, and the same two programming drafts. Viva, practicals, and the parent portal are off there. The two schools cannot see each other’s papers.
 
+## Documents
+
+- [Business document](docs/business.md) — who the school is, how a paper and a person move, and what this release does not do.
+- [Testing document](docs/testing.md) — how to run the suite, which accounts to use, and the manual checks.
+
 ## Tests
 
 ```bash
 npm test
 ```
 
-Tests use the `pariksha_test` database from `vitest.config.ts`, not the database in `.env`. They cover paper validation, mark caps, and a cross-school exam that must stay invisible.
+Tests use the `pariksha_test` database from `vitest.config.ts`, not the database in `.env`. They cover paper validation, mark caps, and a cross-school exam that must stay invisible. The manual checks are in the testing document.
 
 ## How a paper moves
 
