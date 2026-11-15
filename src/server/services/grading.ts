@@ -4,7 +4,8 @@ import { liveOrganization, requireOrg } from "@/server/actor"
 import { writeAudit } from "@/server/audit"
 import { getDb } from "@/server/db"
 import { AppError } from "@/server/errors"
-import { roleHas } from "@/server/permissions"
+import { assertPermission, roleHas } from "@/server/permissions"
+import { stemWithoutHiddenCases } from "@/server/released-text"
 import type { RubricCriterion } from "@/server/papers"
 import { rubricIdentity, suggestWrittenMarks } from "@/server/ai/provider"
 import { assertMarkValue, scoreDescriptive, scoreMcq, scoreShort } from "@/server/score"
@@ -225,6 +226,20 @@ export async function getGradeReview(actor: Actor, attemptId: string) {
     },
   })
   if (!attempt) throw new AppError("NOT_FOUND", "Script not found.")
+  const showKey =
+    roleHas(actor.role, "paper.edit") ||
+    roleHas(actor.role, "paper.approve") ||
+    roleHas(actor.role, "paper.export")
+  if (!showKey) {
+    for (const item of attempt.exam.items) {
+      item.questionVersion.answerKey = ""
+      item.questionVersion.stem = stemWithoutHiddenCases(item.questionVersion.stem)
+    }
+    for (const grade of attempt.grades) {
+      grade.evidence = ""
+      grade.criteria = null
+    }
+  }
   await teacherCanMark(
     actor,
     attempt.exam.classSectionId,
@@ -269,13 +284,24 @@ export async function reviewGrade(
   )
   assertMarkValue(finalMarks, grade.maximumMarks)
   const changed = finalMarks !== grade.suggestedMarks
-  if (changed && reason.trim().length < 8) {
-    throw new AppError(
-      "VALIDATION",
-      "When you change the suggestion, write a reason of at least 8 characters.",
-    )
+  if (changed) {
+    assertPermission(actor.role, "grade.override")
+    if (reason.trim().length < 8) {
+      throw new AppError(
+        "VALIDATION",
+        "When you change the suggestion, write a reason of at least 8 characters.",
+      )
+    }
   }
   await getDb().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Exam" WHERE id = CAST(${grade.attempt.examId} AS uuid) FOR UPDATE`
+    const exam = await tx.exam.findFirst({ where: { id: grade.attempt.examId } })
+    if (!exam || exam.status === "PUBLISHED") {
+      throw new AppError(
+        "VALIDATION",
+        "Results are published. A published mark cannot be edited here.",
+      )
+    }
     await tx.gradeEntry.update({
       where: { id: grade.id },
       data: {

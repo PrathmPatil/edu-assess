@@ -257,7 +257,7 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
     setError("")
     try {
       if (language.runnable) {
-        const outcome = await runCases(slot.language, source, question, question.cases)
+        const outcome = await runCases(slot.language, source, question, question.cases.filter((item) => !item.hidden))
         setResults((current) => ({ ...current, [question.examQuestionId]: outcome }))
       }
       const response = await fetch("/api/programming/draft", {
@@ -334,10 +334,15 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
         if (!item || !itemSlot) continue
         const runnable = LANGUAGES.find((entry) => entry.id === itemSlot.language)?.runnable
         if (!runnable) {
-          rows.push({ title: item.title, passed: 0, total: item.cases.length })
+          rows.push({ title: item.title, passed: 0, total: item.cases.filter((row) => !row.hidden).length })
           continue
         }
-        const outcome = await runCases(itemSlot.language, itemSlot.files[itemSlot.language], item, item.cases)
+        const outcome = await runCases(
+          itemSlot.language,
+          itemSlot.files[itemSlot.language],
+          item,
+          item.cases.filter((row) => !row.hidden),
+        )
         setResults((current) => ({ ...current, [item.examQuestionId]: outcome }))
         rows.push({ title: item.title, passed: outcome.filter((row) => row.pass).length, total: outcome.length })
       }
@@ -375,7 +380,7 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
     return <PaperCongratulations title={data.title} preview={data.mode === "preview"} dashboardHref={dashboardHref} />
   }
   if (!question || !slot) return null
-  const hiddenCount = question.cases.filter((item) => item.hidden).length
+  const hiddenCount = question.hiddenCaseCount
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background" {...guard.handlers}>
@@ -532,7 +537,7 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
             ))}
           </div>
           <p className="mt-4 text-sm text-muted-foreground">
-            Run checks the sample cases. Submit question also checks {hiddenCount} hidden {hiddenCount === 1 ? "case" : "cases"}. Submit paper sends the whole paper. Return the value from the function. The server does not run the program.
+            Run checks the sample cases. {hiddenCount} hidden {hiddenCount === 1 ? "case is" : "cases are"} marked by the teacher and {hiddenCount === 1 ? "is" : "are"} not sent to this browser. Submit paper sends the whole paper. Return the value from the function. The server does not run the program.
           </p>
         </section>
 
@@ -621,13 +626,11 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
                   <p className="font-mono">Output {item.actual}</p>
                 </li>
               ))}
-              {shown.filter((item) => item.hidden).map((item, caseIndex) => (
-                <li key={`hidden-${caseIndex}`} className="rounded-md border border-border p-2 text-xs">
-                  <p className={`font-medium ${item.pass ? "text-emerald-700" : "text-destructive"}`}>
-                    Hidden case {caseIndex + 1} · {item.pass ? "Passed" : "Wrong answer"}
-                  </p>
+              {hiddenCount > 0 ? (
+                <li className="rounded-md border border-border p-2 text-xs text-muted-foreground">
+                  {hiddenCount} hidden {hiddenCount === 1 ? "case stays" : "cases stay"} with the teacher. This page does not receive {hiddenCount === 1 ? "its input or expected output" : "their inputs or expected outputs"}.
                 </li>
-              ))}
+              ) : null}
             </ul>
             <label className="mt-3 grid gap-1 text-xs">
               Custom input

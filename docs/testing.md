@@ -34,7 +34,7 @@ npm run lint
 
 ## Seeded accounts
 
-Every seeded account uses the password `Pariksha#2026`. The sign-in page lists them while `DEMO_ACCOUNTS=true`.
+Every seeded account uses the `SEED_PASSWORD` from the environment. The sign-in page lists the emails only while `DEMO_ACCOUNTS=true`, and it never shows the password.
 
 | Person | Email | Role | School |
 | --- | --- | --- | --- |
@@ -95,7 +95,7 @@ Sign in as Rohan. Open People.
 | P1 | Look at the table with Role set to All. | Columns are Name, Email, Role, Class, Roll, Status, Update, Delete. There is no separate Account column. Filtered rows are a table, not cards. |
 | P2 | Set Role to Student. Clear it. Type part of an email. Use Active and Deactivated. Use Clear filters. | The row count matches what is on screen. Clear filters shows the full list again. |
 | P3 | On a narrow window, scroll the table sideways. | Text does not overlap. Update, the status switch, and Delete can be reached. |
-| P4 | Add a person: Teacher, name Trial Person, email `trial.person@pariksha.test`, password `Pariksha#2026`. | The people list shows them as Active, with a class and roll of —. |
+| P4 | Add a person: Teacher, name Trial Person, email `trial.person@pariksha.test`, password equal to `SEED_PASSWORD`. | The people list shows them as Active, with a class and roll of —. |
 | P5 | Update that person: change the name, leave the password blank, save. | The new name is in the table. The old password still signs in. The role filter you had selected is still selected. |
 | P6 | Update a student: change the roll to a number already used in that class. | The save is refused and the roll stays as it was. |
 | P7 | Update a student: move them to another class with a free roll. | The table shows the new class and roll. They have one class for the year, not two. |

@@ -76,9 +76,15 @@ async function openMode(actor: Actor, organizationId: string, exam: Awaited<Retu
     const attempt = await getDb().examAttempt.findUnique({
       where: { examId_studentId: { examId: exam.id, studentId: actor.userId } },
     })
-    if (attempt?.status === "IN_PROGRESS" && attempt.expiresAt && attempt.expiresAt < new Date()) {
+    const classClosed =
+      attempt?.reopenCount === 0 &&
+      Boolean(exam.scheduledCloseAt && exam.scheduledCloseAt.getTime() <= Date.now())
+    if (
+      attempt?.status === "IN_PROGRESS" &&
+      ((attempt.expiresAt && attempt.expiresAt < new Date()) || classClosed)
+    ) {
       await submitAttempt(actor, attempt.id, true)
-      return { mode: "exam" as const, locked: true, attemptId: attempt.id, expiresAt: attempt.expiresAt.toISOString() }
+      return { mode: "exam" as const, locked: true, attemptId: attempt.id, expiresAt: attempt.expiresAt?.toISOString() ?? null }
     }
     if (attempt?.status === "IN_PROGRESS") {
       return {
@@ -185,12 +191,8 @@ export async function loadProgrammingWorkspace(actor: Actor, examId: string): Pr
       functionName: problem.functionName,
       invoke: problem.invoke,
       starters: problem.starters,
-      cases: [
-        ...bank.examples.map((row) => ({ input: row.input, expected: row.expected, hidden: false })),
-        ...bank.cases
-          .filter((row) => !shown.has(row.input))
-          .map((row) => ({ input: row.input, expected: row.expected, hidden: true })),
-      ],
+      cases: bank.examples.map((row) => ({ input: row.input, expected: row.expected, hidden: false })),
+      hiddenCaseCount: bank.cases.filter((row) => !shown.has(row.input)).length,
     }
   })
   return {

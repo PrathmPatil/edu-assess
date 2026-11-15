@@ -253,6 +253,11 @@ export const PROGRAMMING_QUESTIONS: ProgrammingQuestion[] = [
 const MARKING_NOTE =
   "Write a program for this question. A teacher marks it against the cases. Sample programs are Python and are not run on the server."
 
+function hiddenCases(question: ProgrammingQuestion) {
+  const shown = new Set(question.examples.map((row) => row.input))
+  return question.cases.filter((row) => !shown.has(row.input))
+}
+
 export function programmingStem(question: ProgrammingQuestion) {
   return [
     question.prompt,
@@ -262,15 +267,20 @@ export function programmingStem(question: ProgrammingQuestion) {
     "Examples",
     ...question.examples.map((row) => `- Input ${row.input} → ${row.expected}`),
     "",
-    "Cases",
-    ...question.cases.map((row) => `- Input ${row.input} → ${row.expected}`),
-    "",
     MARKING_NOTE,
   ].join("\n")
 }
 
 export function programmingAnswerKey(question: ProgrammingQuestion) {
-  return `${question.rule}\n\n${question.sample}`
+  const hidden = hiddenCases(question)
+  return [
+    question.rule,
+    "",
+    question.sample,
+    "",
+    "Hidden cases",
+    ...hidden.map((row) => `- Input ${row.input} → ${row.expected}`),
+  ].join("\n")
 }
 
 export function programmingTitle(gradeLabel: string) {

@@ -427,8 +427,15 @@ export async function updateExamQuestion(
     throw new AppError("VALIDATION", "Write an answer key.")
   }
   await getDb().$transaction(async (tx) => {
+    const shared = await tx.examQuestion.count({
+      where: { questionVersionId: item.questionVersionId, NOT: { id: item.id } },
+    })
+    let versionId = item.questionVersionId
+    if (shared > 0 || item.questionVersion.frozen) {
+      versionId = await snapshotVersion(tx, item.questionVersionId, item.exam.organizationId)
+    }
     await tx.questionVersion.update({
-      where: { id: item.questionVersionId },
+      where: { id: versionId },
       data: {
         stem: data.stem,
         marks: data.marks,
@@ -442,11 +449,11 @@ export async function updateExamQuestion(
     })
     if (item.questionVersion.type === "MCQ") {
       await tx.questionOption.deleteMany({
-        where: { questionVersionId: item.questionVersionId },
+        where: { questionVersionId: versionId },
       })
       await tx.questionOption.createMany({
         data: data.options.map((option, index) => ({
-          questionVersionId: item.questionVersionId,
+          questionVersionId: versionId,
           label: String.fromCharCode(65 + index),
           text: option.text,
           isCorrect: option.isCorrect,
@@ -456,7 +463,7 @@ export async function updateExamQuestion(
     }
     await tx.examQuestion.update({
       where: { id: item.id },
-      data: { marks: data.marks },
+      data: { questionVersionId: versionId, marks: data.marks },
     })
   })
 }
@@ -780,7 +787,9 @@ export async function closeLiveExam(
     const openAttempts = await tx.examAttempt.findMany({
       where: { examId: exam.id, status: "IN_PROGRESS" },
     })
+    const now = new Date()
     for (const attempt of openAttempts) {
+      if (attempt.reopenCount > 0 && attempt.expiresAt && attempt.expiresAt > now) continue
       await tx.examAttempt.update({
         where: { id: attempt.id },
         data: {
@@ -960,9 +969,13 @@ export async function reopenAttempt(actor: Actor, attemptId: string, reason: str
   }
   const expiresAt = new Date(Date.now() + attempt.exam.durationMinutes * 60 * 1000)
   await getDb().$transaction(async (tx) => {
-    await tx.gradeEntry.deleteMany({ where: { attemptId: attempt.id } })
-    await tx.examAttempt.update({
-      where: { id: attempt.id },
+    await tx.$queryRaw`SELECT id FROM "Exam" WHERE id = CAST(${attempt.examId} AS uuid) FOR UPDATE`
+    const current = await tx.exam.findFirst({ where: { id: attempt.examId } })
+    if (!current || current.status === "PUBLISHED" || current.status === "CANCELLED") {
+      throw new AppError("VALIDATION", "A published or cancelled paper cannot be reopened.")
+    }
+    const reopened = await tx.examAttempt.updateMany({
+      where: { id: attempt.id, status: { in: ["SUBMITTED", "GRADED"] } },
       data: {
         status: "IN_PROGRESS",
         submittedAt: null,
@@ -972,14 +985,10 @@ export async function reopenAttempt(actor: Actor, attemptId: string, reason: str
         reopenReason: reason.trim(),
       },
     })
-    await tx.exam.update({
-      where: { id: attempt.examId },
-      data: {
-        status: "LIVE",
-        closedAt: null,
-        scheduledCloseAt: expiresAt,
-      },
-    })
+    if (reopened.count !== 1) {
+      throw new AppError("VALIDATION", "Only a submitted script can be reopened.")
+    }
+    await tx.gradeEntry.deleteMany({ where: { attemptId: attempt.id } })
     await writeAudit(tx, {
       organizationId: organization.id,
       actorId: actor.userId,
@@ -1115,14 +1124,39 @@ export async function publishResults(
     )
   }
   await getDb().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Exam" WHERE id = CAST(${exam.id} AS uuid) FOR UPDATE`
+    const current = await tx.exam.findFirst({
+      where: { id: exam.id },
+      include: { attempts: { include: { grades: true } } },
+    })
+    if (!current || current.status !== "CLOSED") {
+      throw new AppError("VALIDATION", "Close the exam before publishing results.")
+    }
+    if (current.attempts.some((attempt) => attempt.status === "IN_PROGRESS")) {
+      throw new AppError("VALIDATION", "Some students are still writing.")
+    }
+    const stillOpen = current.attempts.some(
+      (attempt) =>
+        attempt.status === "SUBMITTED" ||
+        attempt.grades.some((grade) => grade.status === "AI_SUGGESTED"),
+    )
+    if (stillOpen) {
+      throw new AppError(
+        "VALIDATION",
+        "Every submitted script needs a confirmed mark before results are published.",
+      )
+    }
     await tx.gradeEntry.updateMany({
-      where: { attempt: { examId: exam.id } },
+      where: { attempt: { examId: exam.id }, status: { not: "AI_SUGGESTED" } },
       data: { status: "PUBLISHED" },
     })
-    await tx.exam.update({
-      where: { id: exam.id },
+    const published = await tx.exam.updateMany({
+      where: { id: exam.id, status: "CLOSED" },
       data: { status: "PUBLISHED", publishedAt: new Date() },
     })
+    if (published.count !== 1) {
+      throw new AppError("VALIDATION", "Close the exam before publishing results.")
+    }
     await writeAudit(tx, {
       organizationId: exam.organizationId,
       actorId: actor.userId,

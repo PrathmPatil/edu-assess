@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client"
 import { z } from "zod"
 import type { Actor } from "@/server/actor"
 import { liveOrganization, requireOrg } from "@/server/actor"
@@ -381,8 +382,9 @@ export async function setProgrammingPaper(actor: Actor, input: { teacherId?: str
           sortOrder: 0,
         },
       })
+      const copies = await copyVersions(tx, organization.id, versions.map((version) => version.id))
       await tx.examQuestion.createMany({
-        data: versions.map((version, index) => ({
+        data: copies.map((version, index) => ({
           examId: created.id,
           sectionId: sectionRow.id,
           questionVersionId: version.id,
@@ -440,6 +442,42 @@ async function versionsForQuestions(
     })
   }
   return rows
+}
+
+async function copyVersions(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  versionIds: string[],
+) {
+  const copies: { id: string; marks: number }[] = []
+  for (const versionId of versionIds) {
+    const source = await tx.questionVersion.findFirst({
+      where: { id: versionId, organizationId },
+    })
+    if (!source) throw new AppError("NOT_FOUND", "Question not found.")
+    const max = await tx.questionVersion.aggregate({
+      where: { questionId: source.questionId },
+      _max: { version: true },
+    })
+    const copy = await tx.questionVersion.create({
+      data: {
+        organizationId,
+        questionId: source.questionId,
+        version: (max._max.version ?? 0) + 1,
+        type: source.type,
+        difficulty: source.difficulty,
+        stem: source.stem,
+        marks: source.marks,
+        answerKey: source.answerKey,
+        explanation: source.explanation,
+        rubric: source.rubric ?? undefined,
+        language: source.language,
+        source: "bank",
+      },
+    })
+    copies.push({ id: copy.id, marks: copy.marks })
+  }
+  return copies
 }
 
 const PROGRAM_SECTION = {
@@ -503,13 +541,14 @@ export async function generateProgrammingDraft(
     const section = await tx.examSection.create({
       data: { examId: created.id, ...PROGRAM_SECTION, sortOrder: 0 },
     })
+    const copies = await copyVersions(tx, input.organizationId, rows.map((row) => row.version.id))
     await tx.examQuestion.createMany({
-      data: rows.map((row, index) => ({
+      data: copies.map((version, index) => ({
         examId: created.id,
         sectionId: section.id,
-        questionVersionId: row.version.id,
+        questionVersionId: version.id,
         sortOrder: index,
-        marks: PROGRAMMING_MARKS,
+        marks: version.marks,
       })),
     })
     return created

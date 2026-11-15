@@ -1,6 +1,6 @@
 import { getDb } from "../src/server/db"
 import type { Actor } from "../src/server/actor"
-import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "../src/lib/demo-accounts"
+import { DEMO_ACCOUNTS } from "../src/lib/demo-accounts"
 import { hashPassword } from "../src/server/passwords"
 import { activateSchool, createSchool } from "../src/server/services/platform"
 import {
@@ -100,7 +100,11 @@ async function addWritten(
 
 async function main() {
   await emptyDatabase()
-  const passwordHash = await hashPassword(DEMO_PASSWORD)
+  const seedPassword = process.env.SEED_PASSWORD?.trim() ?? ""
+  if (seedPassword.length < 8 || !/[A-Za-z]/.test(seedPassword) || !/[0-9]/.test(seedPassword)) {
+    throw new Error("Set SEED_PASSWORD to at least 8 characters with a letter and a number before seeding.")
+  }
+  const passwordHash = await hashPassword(seedPassword)
   const superadmin = account("isha.varghese@pariksha.test")
   const platformUser = await getDb().user.create({
     data: {
@@ -132,7 +136,7 @@ async function main() {
     board: "CBSE",
     adminName: riversideAdmin.name,
     adminEmail: riversideAdmin.email,
-    adminPassword: DEMO_PASSWORD,
+    adminPassword: seedPassword,
   })
   const greenfield = await createSchool(platform, {
     name: "Greenfield Academy",
@@ -142,7 +146,7 @@ async function main() {
     board: "ICSE",
     adminName: greenfieldAdmin.name,
     adminEmail: greenfieldAdmin.email,
-    adminPassword: DEMO_PASSWORD,
+    adminPassword: seedPassword,
   })
   await activateSchool(platform, riverside.organizationId)
   await activateSchool(platform, greenfield.organizationId)
@@ -180,19 +184,19 @@ async function main() {
     name: meeraAccount.name,
     email: meeraAccount.email,
     role: "TEACHER",
-    password: DEMO_PASSWORD,
+    password: seedPassword,
   })
   await createPerson(rohan, {
     name: kavitaAccount.name,
     email: kavitaAccount.email,
     role: "EXAM_CONTROLLER",
-    password: DEMO_PASSWORD,
+    password: seedPassword,
   })
   await createPerson(rohan, {
     name: aaravAccount.name,
     email: aaravAccount.email,
     role: "STUDENT",
-    password: DEMO_PASSWORD,
+    password: seedPassword,
     classSectionId: class10.id,
     rollNumber: "14",
   })
@@ -212,14 +216,14 @@ async function main() {
     name: neelamAccount.name,
     email: neelamAccount.email,
     role: "PARENT",
-    password: DEMO_PASSWORD,
+    password: seedPassword,
     studentId: aarav.userId,
   })
   await createPerson(rohan, {
     name: sanaAccount.name,
     email: sanaAccount.email,
     role: "INVIGILATOR",
-    password: DEMO_PASSWORD,
+    password: seedPassword,
   })
   await getDb().organizationSettings.update({
     where: { organizationId: riverside.organizationId },
@@ -382,13 +386,13 @@ async function main() {
     name: josephAccount.name,
     email: josephAccount.email,
     role: "TEACHER",
-    password: DEMO_PASSWORD,
+    password: seedPassword,
   })
   await createPerson(fatima, {
     name: leelaAccount.name,
     email: leelaAccount.email,
     role: "EXAM_CONTROLLER",
-    password: DEMO_PASSWORD,
+    password: seedPassword,
   })
   for (const student of [
     { email: "diya.nair@pariksha.test", rollNumber: "7" },
@@ -401,7 +405,7 @@ async function main() {
       name: studentAccount.name,
       email: studentAccount.email,
       role: "STUDENT",
-      password: DEMO_PASSWORD,
+      password: seedPassword,
       classSectionId: class8.id,
       rollNumber: student.rollNumber,
     })

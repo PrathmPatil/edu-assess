@@ -19,7 +19,7 @@ export default function LoginPage() {
 async function LoginScreen() {
   const actor = await getActor()
   if (actor) redirect(homeForRole(actor.role))
-  const showDemo = process.env.DEMO_ACCOUNTS !== "false"
+  const showDemo = process.env.DEMO_ACCOUNTS === "true"
   return (
     <main className="mx-auto grid min-h-screen max-w-5xl items-center gap-10 px-4 py-10 md:grid-cols-2">
       <div>

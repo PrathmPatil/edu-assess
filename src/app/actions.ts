@@ -476,7 +476,7 @@ export async function reopenAttemptAction(_state: ActionState, formData: FormDat
   return done(async () => {
     const actor = await requireActor()
     await reopenAttempt(actor, field(formData, "attemptId"), field(formData, "reason"))
-  }, "Script reopened. The student can continue.")
+  }, "Script reopened. That student can continue. The class sitting stays as it is.")
 }
 
 export async function importSyllabusAction(_state: ActionState, formData: FormData): Promise<ActionState> {

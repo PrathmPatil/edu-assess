@@ -5,7 +5,7 @@ import { loginAction } from "@/app/actions"
 import { ActionForm, SubmitButton } from "@/components/forms"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { DEMO_PASSWORD, type DemoAccount } from "@/lib/demo-accounts"
+import type { DemoAccount } from "@/lib/demo-accounts"
 
 export function LoginForm({ accounts }: { accounts: DemoAccount[] }) {
   const [email, setEmail] = useState("")
@@ -45,8 +45,7 @@ export function LoginForm({ accounts }: { accounts: DemoAccount[] }) {
       {accounts.length > 0 ? (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            Pilot accounts share the password <span className="font-medium text-foreground">{DEMO_PASSWORD}</span>.
-            Choosing a name fills the form.
+            Choosing a name fills the email. The password is the one set for this school, and it is not shown here.
           </p>
           {schools.map((school) => (
             <div key={school}>
@@ -63,7 +62,6 @@ export function LoginForm({ accounts }: { accounts: DemoAccount[] }) {
                       className="rounded-full border border-border bg-card px-3 py-1.5 text-left text-sm hover:bg-muted"
                       onClick={() => {
                         setEmail(account.email)
-                        setPassword(DEMO_PASSWORD)
                       }}
                     >
                       <span className="font-medium">{account.name}</span>

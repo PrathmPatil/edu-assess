@@ -245,6 +245,7 @@ export type CodingQuestion = {
   invoke: "wrap" | "raw"
   starters: Record<LanguageId, string>
   cases: CodingCase[]
+  hiddenCaseCount: number
 }
 
 export type CodingDraft = {

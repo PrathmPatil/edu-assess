@@ -37,7 +37,7 @@ npm run dev
 
 For a new environment, apply the SQL in `prisma/migrations` with `npm run db:migrate`, then `npm run db:seed`. Take a PostgreSQL dump before a release (`pg_dump`) and rehearse a restore. Answer text older than the school’s retention window is cleared on the next request; official marks stay.
 
-Every seeded account uses the password `Pariksha#2026`. The sign-in page lists them while `DEMO_ACCOUNTS=true`. Set `DEMO_ACCOUNTS=false` to hide that list.
+Set `SEED_PASSWORD` in `.env` before `npm run db:seed`. Every seeded account uses that password. It is not written into the sign-in page. `DEMO_ACCOUNTS=true` lists the pilot emails; leave it unset or `false` to hide that list.
 
 | Person | Email | Role |
 | --- | --- | --- |

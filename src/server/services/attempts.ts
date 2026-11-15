@@ -5,6 +5,7 @@ import { AppError } from "@/server/errors"
 import { logEvent } from "@/server/log"
 import { assertPermission } from "@/server/permissions"
 import { studentCanSeeExam } from "@/lib/exam-release"
+import { stemWithoutHiddenCases } from "@/server/released-text"
 import { sittingFromRecord } from "@/lib/sitting"
 import { parentCanRead } from "@/server/services/family"
 import { gradeSubmittedAttempt } from "@/server/services/grading"
@@ -85,6 +86,9 @@ export async function startAttempt(actor: Actor, examId: string) {
     where: { id: examId, organizationId, status: "LIVE" },
   })
   if (!exam) throw new AppError("NOT_FOUND", "Exam not found.")
+  if (exam.scheduledCloseAt && exam.scheduledCloseAt.getTime() <= Date.now()) {
+    throw new AppError("VALIDATION", "This exam has closed.")
+  }
   const enrollment = await getDb().enrollment.findFirst({
     where: {
       organizationId,
@@ -114,7 +118,10 @@ export async function startAttempt(actor: Actor, examId: string) {
     return { attemptId: attempt.id, started: false }
   }
   const startedAt = new Date()
-  const expiresAt = new Date(startedAt.getTime() + exam.durationMinutes * 60 * 1000)
+  let expiresAt = new Date(startedAt.getTime() + exam.durationMinutes * 60 * 1000)
+  if (exam.scheduledCloseAt && expiresAt > exam.scheduledCloseAt) {
+    expiresAt = exam.scheduledCloseAt
+  }
   await getDb().examAttempt.update({
     where: { id: attempt.id },
     data: { status: "IN_PROGRESS", startedAt, expiresAt },
@@ -136,9 +143,16 @@ export async function saveAnswer(
   if (attempt.status !== "IN_PROGRESS") {
     throw new AppError("VALIDATION", "This paper has been submitted.")
   }
-  if (attempt.expiresAt && attempt.expiresAt < new Date()) {
-    await submitAttempt(actor, attempt.id, true)
-    throw new AppError("VALIDATION", "Time is up. Your paper was submitted.")
+  const now = new Date()
+  const schedulePast = Boolean(
+    attempt.exam.scheduledCloseAt && attempt.exam.scheduledCloseAt.getTime() <= now.getTime(),
+  )
+  const personalPast = Boolean(attempt.expiresAt && attempt.expiresAt.getTime() <= now.getTime())
+  if (personalPast || (attempt.reopenCount === 0 && (attempt.exam.status !== "LIVE" || schedulePast))) {
+    if (attempt.status === "IN_PROGRESS") {
+      await submitAttempt(actor, attempt.id, true)
+    }
+    throw new AppError("VALIDATION", "This exam has closed.")
   }
   const item = attempt.exam.items.find((row) => row.id === input.examQuestionId)
   if (!item) throw new AppError("NOT_FOUND", "Question not found.")
@@ -151,7 +165,6 @@ export async function saveAnswer(
     )
     if (!option) throw new AppError("VALIDATION", "Choose one of the options shown.")
   }
-  const now = new Date()
   await getDb().attemptAnswer.upsert({
     where: {
       attemptId_examQuestionId: {
@@ -230,7 +243,7 @@ function publicQuestions(
     number: index + 1,
     marks: item.marks,
     type: item.questionVersion.type,
-    stem: item.questionVersion.stem,
+    stem: stemWithoutHiddenCases(item.questionVersion.stem),
     sectionTitle: item.section.title,
     options: item.questionVersion.options.map((option) => ({
       id: option.id,
@@ -266,10 +279,12 @@ export async function getPlayer(actor: Actor, examId: string) {
     where: { examId_studentId: { examId, studentId: actor.userId } },
     include: { answers: true },
   })
+  const classClosed =
+    attempt?.reopenCount === 0 &&
+    Boolean(exam.scheduledCloseAt && exam.scheduledCloseAt.getTime() <= Date.now())
   if (
     attempt?.status === "IN_PROGRESS" &&
-    attempt.expiresAt &&
-    attempt.expiresAt < new Date()
+    ((attempt.expiresAt && attempt.expiresAt < new Date()) || classClosed)
   ) {
     await submitAttempt(actor, attempt.id, true)
     attempt = await getDb().examAttempt.findUnique({
@@ -290,10 +305,13 @@ export async function getPlayer(actor: Actor, examId: string) {
     sitting: sittingFromRecord(exam),
     serverNow,
   }
+  const windowOpen =
+    exam.status === "LIVE" &&
+    !(exam.scheduledCloseAt && exam.scheduledCloseAt.getTime() <= Date.now())
   if (!attempt || attempt.status === "NOT_STARTED") {
     return {
       ...base,
-      phase: exam.status === "LIVE" ? ("ready" as const) : ("closed" as const),
+      phase: windowOpen ? ("ready" as const) : ("closed" as const),
       attemptId: attempt?.id ?? null,
       expiresAt: null,
       questions: [],
@@ -379,11 +397,11 @@ export async function getResult(actor: Actor, examId: string, studentId?: string
       const correct = item.questionVersion.options.find((option) => option.isCorrect)
       return {
         number: index + 1,
-        stem: item.questionVersion.stem,
+        stem: showKey ? item.questionVersion.stem : stemWithoutHiddenCases(item.questionVersion.stem),
         type: item.questionVersion.type,
         maximumMarks: item.marks,
         finalMarks: grade?.finalMarks ?? 0,
-        evidence: grade?.evidence ?? "",
+        evidence: showKey ? (grade?.evidence ?? "") : "",
         teacherNote: grade?.overrideReason ?? "",
         response: selected
           ? `${selected.label}. ${selected.text}`

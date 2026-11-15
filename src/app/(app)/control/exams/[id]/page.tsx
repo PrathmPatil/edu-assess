@@ -169,7 +169,7 @@ function ExamActions({
                   {row.status === "SUBMITTED" || row.status === "GRADED" ? (
                     <ActionForm action={reopenAttemptAction} className="mt-2 grid gap-2">
                       <input type="hidden" name="attemptId" value={row.attemptId} />
-                      <Field label="Reason for reopening" hint="At least 8 characters. Previous suggestions are cleared and the student gets a fresh clock.">
+                      <Field label="Reason for reopening" hint="At least 8 characters. Previous suggestions are cleared and this student gets a fresh clock. Classmates who have not started stay closed.">
                         <Textarea name="reason" required minLength={8} className="min-h-16" />
                       </Field>
                       <SubmitButton variant="outline" pendingLabel="Reopening…">

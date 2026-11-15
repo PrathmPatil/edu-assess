@@ -1,5 +1,3 @@
-export const DEMO_PASSWORD = "Pariksha#2026"
-
 export type DemoAccount = {
   name: string
   email: string

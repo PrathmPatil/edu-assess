@@ -66,13 +66,21 @@ describe("programming catalog", () => {
       expect(answerKey.length).toBeLessThanOrEqual(4000)
       expect(answerKey).toContain(question.sample)
       for (const row of question.cases) {
-        expect(stem).toContain(row.input)
-        expect(stem).toContain(row.expected)
+        const line = `- Input ${row.input} → ${row.expected}`
+        const sample = question.examples.some((example) => example.input === row.input)
+        if (sample) {
+          expect(stem).toContain(line)
+        } else {
+          expect(stem).not.toContain(line)
+          expect(answerKey).toContain(line)
+        }
       }
     }
     const factorial = PROGRAMMING_QUESTIONS.find((question) => question.title === "Factorial")
     const palindrome = PROGRAMMING_QUESTIONS.find((question) => question.title === "Palindrome")
-    expect(programmingStem(factorial!)).toContain("Error")
+    expect(programmingStem(factorial!)).toContain("error")
+    expect(programmingStem(factorial!)).not.toContain("Input -1")
+    expect(programmingAnswerKey(factorial!)).toContain("Input -1 → Error")
     expect(programmingStem(palindrome!)).toContain("Ignore letter case and spaces")
     expect(programmingAnswerKey(factorial!)).toContain("ValueError")
   })
@@ -152,14 +160,17 @@ describe("programming paper", () => {
       expect(authoring.totalMarks).toBe(50)
       expect(authoring.items).toHaveLength(10)
       expect(authoring.items[0]?.questionVersion.stem).toContain("even or odd")
-      expect(authoring.items[5]?.questionVersion.stem).toContain("-1")
-      expect(authoring.items[5]?.questionVersion.stem).toContain("Error")
+      expect(authoring.items[5]?.questionVersion.answerKey).toContain("-1")
+      expect(authoring.items[5]?.questionVersion.answerKey).toContain("Error")
+      expect(authoring.items[5]?.questionVersion.stem).toContain("error")
       expect(authoring.items[8]?.questionVersion.answerKey).toContain("None")
-      expect(authoring.items[9]?.questionVersion.stem).toContain("rhythm")
+      expect(authoring.items[9]?.questionVersion.answerKey).toContain("rhythm")
+      expect(authoring.items[9]?.questionVersion.stem).not.toContain("rhythm")
       expect(authoring.instructions).toContain("not run")
       versions.push(authoring.items.map((item) => item.questionVersionId))
     }
-    expect(versions[0]).toEqual(versions[1])
+    expect(versions[0]).toHaveLength(10)
+    expect(versions[0]).not.toEqual(versions[1])
 
     const questionCount = await getDb().question.count({
       where: { organizationId: created.organizationId, subject: { code: "PROG" } },

@@ -606,6 +606,9 @@ export async function updatePerson(actor: Actor, input: z.input<typeof updatePer
           ...(passwordHash ? { passwordHash } : {}),
         },
       })
+      if (passwordHash) {
+        await tx.session.deleteMany({ where: { userId: parsed.data.userId } })
+      }
       if (classSection) {
         const seats = await tx.enrollment.findMany({
           where: { organizationId, studentId: parsed.data.userId },
@@ -685,6 +688,26 @@ export async function activatePerson(actor: Actor, userId: string) {
   })
 }
 
+async function reserveLastSchoolAdmin(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  membership: { role: Role; user: { status: string } },
+) {
+  await tx.$queryRaw`SELECT id FROM "Organization" WHERE id = CAST(${organizationId} AS uuid) FOR UPDATE`
+  if (membership.role !== "SCHOOL_ADMIN" || membership.user.status !== "ACTIVE") return
+  const adminCount = await tx.roleAssignment.count({
+    where: {
+      organizationId,
+      role: "SCHOOL_ADMIN",
+      active: true,
+      user: { status: "ACTIVE" },
+    },
+  })
+  if (adminCount <= 1) {
+    throw new AppError("VALIDATION", "A school needs at least one active school admin.")
+  }
+}
+
 export async function deactivatePerson(actor: Actor, userId: string) {
   assertPermission(actor.role, "user.deactivate")
   const organizationId = (await liveOrganization(actor)).id
@@ -696,21 +719,8 @@ export async function deactivatePerson(actor: Actor, userId: string) {
     include: { user: true },
   })
   if (!membership) throw new AppError("NOT_FOUND", "Person not found.")
-  const adminCount = await getDb().roleAssignment.count({
-    where: {
-      organizationId,
-      role: "SCHOOL_ADMIN",
-      active: true,
-      user: { status: "ACTIVE" },
-    },
-  })
-  if (membership.role === "SCHOOL_ADMIN" && membership.user.status === "ACTIVE" && adminCount <= 1) {
-    throw new AppError(
-      "VALIDATION",
-      "A school needs at least one active school admin.",
-    )
-  }
   await getDb().$transaction(async (tx) => {
+    await reserveLastSchoolAdmin(tx, organizationId, membership)
     await tx.user.update({
       where: { id: userId },
       data: { status: "DEACTIVATED" },
@@ -737,19 +747,9 @@ export async function deletePerson(actor: Actor, userId: string) {
     include: { user: true },
   })
   if (!membership) throw new AppError("NOT_FOUND", "Person not found.")
-  const adminCount = await getDb().roleAssignment.count({
-    where: {
-      organizationId,
-      role: "SCHOOL_ADMIN",
-      active: true,
-      user: { status: "ACTIVE" },
-    },
-  })
-  if (membership.role === "SCHOOL_ADMIN" && membership.user.status === "ACTIVE" && adminCount <= 1) {
-    throw new AppError("VALIDATION", "A school needs at least one active school admin.")
-  }
   try {
     await getDb().$transaction(async (tx) => {
+      await reserveLastSchoolAdmin(tx, organizationId, membership)
       await tx.exam.updateMany({
         where: { createdById: userId },
         data: { createdById: actor.userId },
