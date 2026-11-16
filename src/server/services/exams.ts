@@ -950,55 +950,14 @@ export async function listRoster(actor: Actor, examId: string) {
   }))
 }
 
-export async function reopenAttempt(actor: Actor, attemptId: string, reason: string) {
+export async function reopenAttempt(actor: Actor, attemptId: string, _reason: string) {
   assertPermission(actor.role, "attempt.reopen")
   const organization = await liveOrganization(actor)
-  if (reason.trim().length < 8) {
-    throw new AppError("VALIDATION", "Write why this script is being reopened.")
-  }
   const attempt = await getDb().examAttempt.findFirst({
     where: { id: attemptId, organizationId: organization.id },
-    include: { exam: true },
   })
   if (!attempt) throw new AppError("NOT_FOUND", "Script not found.")
-  if (attempt.exam.status === "PUBLISHED" || attempt.exam.status === "CANCELLED") {
-    throw new AppError("VALIDATION", "A published or cancelled paper cannot be reopened.")
-  }
-  if (attempt.status !== "SUBMITTED" && attempt.status !== "GRADED") {
-    throw new AppError("VALIDATION", "Only a submitted script can be reopened.")
-  }
-  const expiresAt = new Date(Date.now() + attempt.exam.durationMinutes * 60 * 1000)
-  await getDb().$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM "Exam" WHERE id = CAST(${attempt.examId} AS uuid) FOR UPDATE`
-    const current = await tx.exam.findFirst({ where: { id: attempt.examId } })
-    if (!current || current.status === "PUBLISHED" || current.status === "CANCELLED") {
-      throw new AppError("VALIDATION", "A published or cancelled paper cannot be reopened.")
-    }
-    const reopened = await tx.examAttempt.updateMany({
-      where: { id: attempt.id, status: { in: ["SUBMITTED", "GRADED"] } },
-      data: {
-        status: "IN_PROGRESS",
-        submittedAt: null,
-        timedOut: false,
-        expiresAt,
-        reopenCount: { increment: 1 },
-        reopenReason: reason.trim(),
-      },
-    })
-    if (reopened.count !== 1) {
-      throw new AppError("VALIDATION", "Only a submitted script can be reopened.")
-    }
-    await tx.gradeEntry.deleteMany({ where: { attemptId: attempt.id } })
-    await writeAudit(tx, {
-      organizationId: organization.id,
-      actorId: actor.userId,
-      action: "attempt.reopen",
-      targetType: "exam_attempt",
-      targetId: attempt.id,
-      reason: reason.trim(),
-      metadata: { examId: attempt.examId, expiresAt: expiresAt.toISOString() },
-    })
-  })
+  throw new AppError("VALIDATION", "A submitted paper cannot be reopened.")
 }
 
 export async function classResultSheet(actor: Actor, examId: string) {

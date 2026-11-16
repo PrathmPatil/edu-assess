@@ -373,7 +373,7 @@ export async function getResult(actor: Actor, examId: string, studentId?: string
   if (attempt.exam.status !== "PUBLISHED") {
     throw new AppError("FORBIDDEN", "Results are not published yet.")
   }
-  const showKey =
+  const schoolShowsKey =
     actor.role === "STUDENT" && (attempt.exam.organization.settings?.answerKeyAfterPublish ?? true)
   const total = attempt.grades.reduce(
     (sum, grade) => sum + (grade.finalMarks ?? 0),
@@ -387,7 +387,7 @@ export async function getResult(actor: Actor, examId: string, studentId?: string
     publishedAt: attempt.exam.publishedAt,
     total,
     maximum,
-    showKey,
+    showKey: schoolShowsKey || attempt.exam.items.some((item) => item.questionVersion.type === "MCQ" && actor.role === "STUDENT"),
     items: attempt.exam.items.map((item, index) => {
       const grade = attempt.grades.find((row) => row.examQuestionId === item.id)
       const answer = attempt.answers.find((row) => row.examQuestionId === item.id)
@@ -395,6 +395,8 @@ export async function getResult(actor: Actor, examId: string, studentId?: string
         (option) => option.id === answer?.selectedOptionId,
       )
       const correct = item.questionVersion.options.find((option) => option.isCorrect)
+      const objective = item.questionVersion.type === "MCQ"
+      const showKey = actor.role === "STUDENT" && (objective || schoolShowsKey)
       return {
         number: index + 1,
         stem: showKey ? item.questionVersion.stem : stemWithoutHiddenCases(item.questionVersion.stem),
@@ -406,6 +408,7 @@ export async function getResult(actor: Actor, examId: string, studentId?: string
         response: selected
           ? `${selected.label}. ${selected.text}`
           : answer?.responseText || "No answer",
+        matched: showKey && objective ? Boolean(correct && answer?.selectedOptionId === correct.id) : null,
         answerKey: showKey ? item.questionVersion.answerKey : null,
         correctOption:
           showKey && correct ? `${correct.label}. ${correct.text}` : null,

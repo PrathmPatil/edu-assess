@@ -5,7 +5,6 @@ import {
   approveAction,
   closeExamAction,
   publishAction,
-  reopenAttemptAction,
   returnPaperAction,
 } from "@/app/actions"
 import { CancelExam } from "@/components/cancel-exam"
@@ -192,18 +191,9 @@ function ExamActions({
                 <li key={row.attemptId} className="rounded-lg border border-border px-3 py-3 text-sm">
                   <p>
                     {row.studentName} · {ATTEMPT_STATUS_LABEL[row.status] ?? row.status}
-                    {row.reopenCount > 0 ? ` · reopened ${row.reopenCount}` : ""}
                   </p>
                   {row.status === "SUBMITTED" || row.status === "GRADED" ? (
-                    <ActionForm action={reopenAttemptAction} className="mt-2 grid gap-2">
-                      <input type="hidden" name="attemptId" value={row.attemptId} />
-                      <Field label="Reason for reopening" hint="At least 8 characters. Previous suggestions are cleared and this student gets a fresh clock. Classmates who have not started stay closed.">
-                        <Textarea name="reason" required minLength={8} className="min-h-16" />
-                      </Field>
-                      <SubmitButton variant="outline" pendingLabel="Reopening…">
-                        Reopen this script
-                      </SubmitButton>
-                    </ActionForm>
+                    <p className="mt-1 text-muted-foreground">Submitted. This script cannot be reopened.</p>
                   ) : null}
                 </li>
               ))}

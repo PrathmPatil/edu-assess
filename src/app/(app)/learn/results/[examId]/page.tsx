@@ -56,7 +56,11 @@ async function Result({ params }: { params: Promise<{ examId: string }> }) {
         {result.total}
         <span className="text-2xl text-muted-foreground"> / {result.maximum}</span>
       </p>
-      <p className="text-sm text-muted-foreground">These are the official marks.</p>
+      <p className="text-sm text-muted-foreground">
+        {result.items.some((item) => item.type === "MCQ" && item.correctOption)
+          ? "These are the official marks. Each objective question shows the answer key."
+          : "These are the official marks."}
+      </p>
       <ol className="space-y-4">
         {result.items.map((item) => (
           <li key={item.number} className="rounded-xl border border-border bg-card p-4">
@@ -65,8 +69,10 @@ async function Result({ params }: { params: Promise<{ examId: string }> }) {
             </p>
             <p className="mt-2 whitespace-pre-wrap leading-7">{item.stem}</p>
             <p className="mt-3 text-sm">
-              <span className="text-muted-foreground">Your response. </span>
+              <span className="text-muted-foreground">Your answer. </span>
               {item.response}
+              {item.matched === true ? " · Correct" : null}
+              {item.matched === false ? " · Not the key" : null}
             </p>
             {item.evidence ? <p className="mt-2 text-sm text-muted-foreground">{item.evidence}</p> : null}
             {item.teacherNote ? (
@@ -75,8 +81,8 @@ async function Result({ params }: { params: Promise<{ examId: string }> }) {
                 {item.teacherNote}
               </p>
             ) : null}
-            {result.showKey && (item.correctOption || item.answerKey) ? (
-              <div className="mt-3 rounded-lg border border-dashed border-border px-3 py-2 text-sm">
+            {item.correctOption || (result.showKey && item.answerKey) ? (
+              <div className="mt-3 rounded-lg border border-border bg-muted px-3 py-2 text-sm">
                 <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Answer key</p>
                 <p className="mt-1 whitespace-pre-wrap">{item.correctOption || item.answerKey}</p>
               </div>

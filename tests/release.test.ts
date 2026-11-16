@@ -72,7 +72,7 @@ async function actorByEmail(email: string): Promise<Actor> {
 describe("scheduled sittings, privacy, and later desks", () => {
   beforeEach(emptyDatabase)
 
-  it("opens on a schedule, reopens one script, and hides unreleased results from a parent", async () => {
+  it("opens on a schedule, keeps a submitted script closed, and hides the answer key from a parent", async () => {
     const platform = await platformActor()
     const school = await createSchool(platform, {
       name: "Release School",
@@ -203,13 +203,13 @@ describe("scheduled sittings, privacy, and later desks", () => {
     await expect(classResultSheet(controller, paper.examId)).rejects.toMatchObject({ code: "FORBIDDEN" })
     await expect(getGradeReview(platform, started.attemptId)).rejects.toMatchObject({ code: "FORBIDDEN" })
 
-    await reopenAttempt(controller, started.attemptId, "The student lost connection.")
-    const reopened = await getDb().examAttempt.findUniqueOrThrow({ where: { id: started.attemptId } })
-    expect(reopened.status).toBe("IN_PROGRESS")
-    expect(await getDb().gradeEntry.count({ where: { attemptId: started.attemptId } })).toBe(0)
+    await expect(reopenAttempt(controller, started.attemptId, "The student lost connection.")).rejects.toMatchObject({
+      code: "VALIDATION",
+    })
+    const locked = await getDb().examAttempt.findUniqueOrThrow({ where: { id: started.attemptId } })
+    expect(["SUBMITTED", "GRADED"]).toContain(locked.status)
     const kept = await getDb().attemptAnswer.findFirstOrThrow({ where: { attemptId: started.attemptId } })
     expect(kept.responseText).toBe("secret working")
-    await submitAttempt(student, started.attemptId)
 
     const grade = await getDb().gradeEntry.findFirstOrThrow({ where: { attemptId: started.attemptId } })
     if (grade.status === "AI_SUGGESTED") {
@@ -219,7 +219,11 @@ describe("scheduled sittings, privacy, and later desks", () => {
     await publishResults(controller, paper.examId, "Reviewed and ready to release.")
     const released = await getResult(parent, paper.examId, student.userId)
     expect(released.total).toBeGreaterThan(0)
-    expect(released.items.every((row) => row.answerKey === null)).toBe(true)
+    expect(released.items.every((row) => row.answerKey === null && row.correctOption === null)).toBe(true)
+    const own = await getResult(student, paper.examId)
+    const objective = own.items.find((row) => row.type === "MCQ")
+    expect(objective?.correctOption).toContain("Velocity")
+    expect(objective?.matched).toBe(true)
     const sheet = await classResultSheet(controller, paper.examId)
     expect(sheet.rows.some((row) => row.studentName === "Student" && row.total !== null)).toBe(true)
 
