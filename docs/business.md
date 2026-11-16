@@ -35,8 +35,8 @@ A suggestion is never the official mark. Objective answers that match the key ca
 4. The controller opens it now, or sets a date and time. The teacher and the students in that class are notified. If the open time is still in the future, students see it as not yet open.
 5. Students sign in and sit the paper. Answers save on the server. The clock is on the server.
 6. The controller closes the paper. Anyone still writing is submitted.
-7. The controller publishes results only when the paper is closed, nobody is still writing, and no submitted script is left as a suggestion only.
-8. Students see official results. The answer key appears only if the school has allowed it. A parent sees the marks, not the key.
+7. The controller publishes results only when the paper is closed, nobody is still writing, and no submitted script is left as a suggestion only. Publishing writes a notification. Students and linked parents see only their own marks. The teacher and the school office are pointed at the class sheet.
+8. The controller can open the whole class sheet, download a marksheet, a CSV register, or result cards, and send the result again. Email uses Brevo’s free plan when that key is set. Students see official results. The answer key appears only if the school has allowed it. A parent sees the marks, not the key.
 
 Cancelling is only possible before the paper is live. A live paper is closed, not cancelled.
 

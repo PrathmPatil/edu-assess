@@ -391,10 +391,37 @@ export async function cancelExamAction(_state: ActionState, formData: FormData):
 }
 
 export async function publishAction(_state: ActionState, formData: FormData): Promise<ActionState> {
-  return done(async () => {
+  let notice = "Results published."
+  const examId = field(formData, "examId")
+  const result = await runAction(async () => {
     const actor = await requireActor()
-    await publishResults(actor, field(formData, "examId"), field(formData, "reason"))
-  }, "Results published.")
+    const summary = await publishResults(actor, examId, field(formData, "reason"))
+    notice = summary ? `Results published. ${summary.notice}` : "Results published. Send them again from the class sheet."
+    revalidatePath(`/control/exams/${examId}`)
+    revalidatePath(`/control/exams/${examId}/results`)
+    revalidatePath("/notifications")
+    revalidatePath("/learn")
+    revalidatePath("/family")
+  })
+  return result ?? { notice }
+}
+
+export async function sendResultsAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  let notice = "Results sent."
+  const examId = field(formData, "examId")
+  const result = await runAction(async () => {
+    const actor = await requireActor()
+    const { dispatchResults } = await import("@/server/services/result-release")
+    const summary = await dispatchResults(actor, examId)
+    notice = summary.notice
+    revalidatePath(`/control/exams/${examId}`)
+    revalidatePath(`/control/exams/${examId}/results`)
+    revalidatePath(`/teach/papers/${examId}/results`)
+    revalidatePath("/notifications")
+    revalidatePath("/learn")
+    revalidatePath("/family")
+  })
+  return result ?? { notice }
 }
 
 export async function startExamAction(_state: ActionState, formData: FormData): Promise<ActionState> {

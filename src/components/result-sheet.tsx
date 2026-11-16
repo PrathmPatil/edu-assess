@@ -2,6 +2,7 @@ import { Suspense } from "react"
 import { BackLink } from "@/components/back-link"
 import { notFound } from "next/navigation"
 import { PrintButton } from "@/components/print-button"
+import { ResultRelease } from "@/components/result-release"
 import { formatWhen } from "@/lib/format"
 import { requireActor } from "@/server/auth"
 import { AppError } from "@/server/errors"
@@ -52,6 +53,7 @@ async function Sheet({
         <BackLink href={`${backBase}/${id}`}>Back to the paper</BackLink>
         <PrintButton />
       </div>
+      <ResultRelease actor={actor} examId={id} />
       <header>
         <h1 className="font-heading text-3xl">{sheet.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">

@@ -62,6 +62,7 @@ On a fresh seed, Riverside has viva, practicals, and the parent portal on. It ha
 | `tests/papers.test.ts` | A paper was accepted with bad marks, options, or an answer key, or a controller step did not hold. |
 | `tests/release.test.ts` | A paper became visible to a student before it should, or publish ran before marks were confirmed. |
 | `tests/notifications.test.ts` | The wrong person was notified, a student opened a draft or in-review paper, or a notice could be read by someone else. |
+| `tests/results-release.test.ts` | A published result leaked another student’s marks, included an answer key, or skipped the person who should receive it. |
 | `tests/coding.test.ts` | The programming workspace opened for a draft, or practice stopped being editable after the timer or a practice submit. |
 | `tests/programming.test.ts` | A programming paper was not built from the stored beginner programs. |
 | `tests/sitting.test.ts` | Starting, saving, or submitting an attempt did not follow the sitting rules. |

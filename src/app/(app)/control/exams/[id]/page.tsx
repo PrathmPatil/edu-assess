@@ -1,4 +1,4 @@
-import { Suspense } from "react"
+import { Suspense, type ReactNode } from "react"
 import Link from "next/link"
 import { BackLink } from "@/components/back-link"
 import {
@@ -11,6 +11,7 @@ import {
 import { CancelExam } from "@/components/cancel-exam"
 import { ActionForm, Field, SubmitButton } from "@/components/forms"
 import { PaperSheet } from "@/components/paper-sheet"
+import { ResultRelease } from "@/components/result-release"
 import { SittingOpenPanel } from "@/components/sitting-open-panel"
 import { Textarea } from "@/components/ui/textarea"
 import { formatWhen } from "@/lib/format"
@@ -49,6 +50,7 @@ async function ControlExam({ params }: { params: Promise<{ id: string }> }) {
           summary={summary}
           roster={roster}
           sitting={sittingFromRecord(exam)}
+          release={exam.status === "PUBLISHED" ? <ResultRelease actor={actor} examId={exam.id} /> : null}
         />
         {exam.status === "DRAFT" || exam.status === "IN_REVIEW" || exam.status === "APPROVED" ? (
           <CancelExam examId={exam.id} />
@@ -70,12 +72,14 @@ function ExamActions({
   summary,
   roster,
   sitting,
+  release,
 }: {
   status: string
   examId: string
   summary?: { assigned: number; submitted: number; scheduledOpenAt?: Date | null; scheduledCloseAt?: Date | null }
   roster: { attemptId: string; studentName: string; status: string; reopenCount: number }[]
   sitting: SittingRules
+  release?: ReactNode
 }) {
   const notes = sittingNotes(sitting)
   return (
@@ -128,27 +132,51 @@ function ExamActions({
         </div>
       ) : null}
       {status === "LIVE" ? (
-        <ActionForm action={closeExamAction} confirm="Close the exam? Anyone still writing will be submitted.">
-          <input type="hidden" name="examId" value={examId} />
-          <SubmitButton pendingLabel="Closing…">Close exam</SubmitButton>
-        </ActionForm>
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">Close the exam before publishing results. Anyone still writing is submitted.</p>
+          <ActionForm action={closeExamAction} confirm="Close the exam? Anyone still writing will be submitted.">
+            <input type="hidden" name="examId" value={examId} />
+            <SubmitButton pendingLabel="Closing…">Close exam</SubmitButton>
+          </ActionForm>
+        </div>
       ) : null}
       {status === "CLOSED" ? (
         <ActionForm action={publishAction} className="grid max-w-lg gap-3">
           <input type="hidden" name="examId" value={examId} />
-          <Field label="Why these results can be released" hint="At least 8 characters. Every submitted script must already have a confirmed mark.">
+          <div className="text-sm">
+            <p className="font-medium">Publish the result</p>
+            <ol className="mt-1 list-decimal space-y-1 pl-5 text-muted-foreground">
+              <li>Confirm every submitted script. A suggestion is not an official mark.</li>
+              <li>Write why this result can be released.</li>
+              <li>Publish. Students and parents get their own marks. Teachers and the school office can open the whole sheet.</li>
+            </ol>
+            {roster.some((row) => row.status === "SUBMITTED" || row.status === "IN_PROGRESS") ? (
+              <p className="mt-2">
+                Some scripts are still open or unconfirmed.{" "}
+                <Link href="/control/grading" className="text-primary">
+                  Open marking
+                </Link>
+              </p>
+            ) : (
+              <p className="mt-2">Submitted scripts are confirmed. Absentees can stay not started.</p>
+            )}
+          </div>
+          <Field label="Why these results can be released" hint="At least 8 characters.">
             <Textarea name="reason" required minLength={8} className="min-h-20" />
           </Field>
           <SubmitButton pendingLabel="Publishing…">Publish results</SubmitButton>
         </ActionForm>
       ) : null}
       {status === "PUBLISHED" ? (
-        <p className="text-sm text-muted-foreground">
-          Results are published. Marks on this paper stay as released.{" "}
-          <Link href={`/control/exams/${examId}/results`} className="text-primary">
-            Open the class sheet
-          </Link>
-        </p>
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Results are published. Marks on this paper stay as released.{" "}
+            <Link href={`/control/exams/${examId}/results`} className="text-primary">
+              Open the class sheet
+            </Link>
+          </p>
+          {release}
+        </div>
       ) : null}
       {status === "CANCELLED" ? (
         <p className="text-sm text-muted-foreground">This exam was cancelled before it went live.</p>

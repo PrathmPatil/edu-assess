@@ -23,9 +23,9 @@ import {
   controllerExamHref,
   notifyPaperEvent,
   studentExamHref,
-  studentResultHref,
   teacherPaperHref,
 } from "@/server/services/notifications"
+import { dispatchResults } from "@/server/services/result-release"
 import { gradeSubmittedAttempt } from "@/server/services/grading"
 import { purgeExpiredScripts } from "@/server/services/retention"
 import { generateProgrammingDraft } from "@/server/services/programming"
@@ -1165,20 +1165,13 @@ export async function publishResults(
       targetId: exam.id,
       reason: reason.trim(),
     })
-    await notifyPaperEvent(tx, exam, {
-      kind: "result.published",
-      teachers: {
-        title: "Results published",
-        body: `${exam.title} results are released.`,
-        href: `/teach/papers/${exam.id}/results`,
-      },
-      students: {
-        title: "Results published",
-        body: `Your result for ${exam.title} is available.`,
-        href: studentResultHref(exam.id),
-      },
-    })
   })
+  try {
+    return await dispatchResults(actor, exam.id)
+  } catch (error) {
+    console.error(error)
+    return null
+  }
 }
 
 export async function listExams(actor: Actor) {
