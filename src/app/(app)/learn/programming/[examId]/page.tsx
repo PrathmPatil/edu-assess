@@ -28,6 +28,19 @@ async function LearnSolve({ params }: { params: Promise<{ examId: string }> }) {
     if (error instanceof AppError && error.code === "NOT_FOUND") notFound()
     throw error
   }
+  if (player.phase === "submitted") {
+    return (
+      <div className="space-y-5">
+        <BackLink href="/learn/programming">Back to programming</BackLink>
+        <div className="max-w-lg space-y-2">
+          <h1 className="font-heading text-3xl">{player.title}</h1>
+          <p className="text-sm leading-6 text-muted-foreground">
+            This paper is submitted. It cannot be opened again. Results appear after the school publishes them.
+          </p>
+        </div>
+      </div>
+    )
+  }
   if (player.phase === "ready") {
     return (
       <div className="space-y-5">

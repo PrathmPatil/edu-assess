@@ -110,6 +110,9 @@ export async function startAttempt(actor: Actor, examId: string) {
       },
     })
   }
+  if (attempt.status === "SUBMITTED" || attempt.status === "GRADED") {
+    throw new AppError("VALIDATION", "This paper has been submitted.")
+  }
   if (attempt.status === "IN_PROGRESS" && attempt.expiresAt && attempt.expiresAt < new Date()) {
     await submitAttempt(actor, attempt.id, true)
     return { attemptId: attempt.id, started: false }
@@ -318,19 +321,23 @@ export async function getPlayer(actor: Actor, examId: string) {
       answers: [],
     }
   }
+  if (attempt.status === "SUBMITTED" || attempt.status === "GRADED") {
+    return {
+      ...base,
+      phase: "submitted" as const,
+      attemptId: attempt.id,
+      expiresAt: null,
+      questions: [],
+      answers: [],
+    }
+  }
   return {
     ...base,
-    phase:
-      attempt.status === "IN_PROGRESS"
-        ? ("writing" as const)
-        : ("locked" as const),
+    phase: "writing" as const,
     attemptId: attempt.id,
     expiresAt: attempt.expiresAt?.toISOString() ?? null,
     timedOut: attempt.timedOut,
-    questions:
-      attempt.status === "IN_PROGRESS" || attempt.status === "SUBMITTED" || attempt.status === "GRADED"
-        ? publicQuestions(exam.items)
-        : [],
+    questions: publicQuestions(exam.items),
     answers: attempt.answers.map((answer) => ({
       examQuestionId: answer.examQuestionId,
       responseText: answer.responseText,

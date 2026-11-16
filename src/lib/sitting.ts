@@ -69,7 +69,7 @@ export function sittingNotes(rules: SittingRules): { title: string; detail: stri
   if (rules.restrictTabChange) {
     notes.push({
       title: "Stay on this tab",
-      detail: "Leaving the tab is shown to the invigilator.",
+      detail: "Leaving this tab pauses the paper until you come back. The invigilator can see that.",
     })
   }
   if (rules.requireScreenShare) {

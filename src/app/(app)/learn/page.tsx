@@ -1,7 +1,6 @@
 import { Suspense } from "react"
 import { AssessmentList, type AssessmentCard, type AssessmentGroup } from "@/components/assessment-list"
 import { StudentPath } from "@/components/student-path"
-import { studentCanSitExam } from "@/lib/exam-release"
 import { formatWhen } from "@/lib/format"
 import { classLabel } from "@/lib/labels"
 import { requireActor } from "@/server/auth"
@@ -36,15 +35,19 @@ async function LearnHome() {
   const items: AssessmentCard[] = [
     ...programming.map((paper) => {
         const group = programmingGroup(paper.status, paper.submitted)
-        const sittable = studentCanSitExam(paper.status)
+        const sittable = paper.status === "LIVE" && !paper.submitted
       return {
         id: `programming-${paper.examId}`,
-        href: sittable ? `/learn/programming/${paper.examId}` : null,
+        href: paper.status === "PUBLISHED"
+          ? `/learn/results/${paper.examId}`
+          : sittable
+            ? `/learn/programming/${paper.examId}`
+            : null,
         title: paper.title,
         subject: "Programming Language",
         detail: `${paper.classLabel} · coding test · ${paper.totalMarks} marks · ${paper.durationMinutes} min`,
         note: group === "submitted"
-          ? "Submitted"
+          ? "Submitted. This paper cannot be opened again."
           : group === "results"
             ? "Results released"
             : sittable
@@ -61,12 +64,9 @@ async function LearnHome() {
       .map((attempt) => {
         const exam = attempt.exam
         const published = exam.status === "PUBLISHED"
+        const submitted = attempt.status === "SUBMITTED" || attempt.status === "GRADED"
         const writable = exam.status === "LIVE" && (attempt.status === "NOT_STARTED" || attempt.status === "IN_PROGRESS")
-        const href = published
-          ? `/learn/results/${exam.id}`
-          : writable || attempt.status === "SUBMITTED" || attempt.status === "GRADED"
-            ? `/learn/exams/${exam.id}`
-            : null
+        const href = published ? `/learn/results/${exam.id}` : writable ? `/learn/exams/${exam.id}` : null
         const group: AssessmentGroup = published
           ? "results"
           : attempt.status === "SUBMITTED" || attempt.status === "GRADED"
@@ -76,10 +76,10 @@ async function LearnHome() {
               : "closed"
         const note = published
           ? "Results released"
-          : attempt.status === "NOT_STARTED" && exam.status !== "LIVE"
-            ? "You did not sit this paper"
-            : attempt.status === "SUBMITTED" || attempt.status === "GRADED"
-              ? "Submitted · results not released"
+          : submitted
+            ? "Submitted. This paper cannot be opened again."
+            : attempt.status === "NOT_STARTED" && exam.status !== "LIVE"
+              ? "You did not sit this paper"
               : exam.status === "LIVE"
                 ? "Open now"
                 : "Not open"

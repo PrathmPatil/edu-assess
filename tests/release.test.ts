@@ -13,7 +13,7 @@ import {
   createTopic,
   updateSchoolSettings,
 } from "@/server/services/academic"
-import { getResult, saveAnswer, startAttempt, submitAttempt } from "@/server/services/attempts"
+import { getPlayer, getResult, saveAnswer, startAttempt, submitAttempt } from "@/server/services/attempts"
 import {
   approveExam,
   classResultSheet,
@@ -199,6 +199,10 @@ describe("scheduled sittings, privacy, and later desks", () => {
     await submitAttempt(student, started.attemptId)
     const again = await submitAttempt(student, started.attemptId)
     expect(again.alreadySubmitted).toBe(true)
+    const closedPlayer = await getPlayer(student, paper.examId)
+    expect(closedPlayer.phase).toBe("submitted")
+    expect(closedPlayer.questions).toEqual([])
+    await expect(startAttempt(student, paper.examId)).rejects.toMatchObject({ code: "VALIDATION" })
     await expect(getResult(parent, paper.examId, student.userId)).rejects.toMatchObject({ code: "FORBIDDEN" })
     await expect(classResultSheet(controller, paper.examId)).rejects.toMatchObject({ code: "FORBIDDEN" })
     await expect(getGradeReview(platform, started.attemptId)).rejects.toMatchObject({ code: "FORBIDDEN" })

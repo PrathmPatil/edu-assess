@@ -24,8 +24,8 @@ const OPTIONS: { key: keyof SittingRules; title: string; detail: string }[] = [
   },
   {
     key: "restrictTabChange",
-    title: "Note when a student leaves the tab",
-    detail: "A note appears on the sitting desk. This does not pause the paper.",
+    title: "Restrict leaving the tab",
+    detail: "Leaving this tab pauses the paper until the student returns. The sitting desk records it.",
   },
   {
     key: "requireScreenShare",

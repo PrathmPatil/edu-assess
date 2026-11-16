@@ -95,7 +95,7 @@ async function openMode(actor: Actor, organizationId: string, exam: Awaited<Retu
       }
     }
     if (attempt?.status === "SUBMITTED" || attempt?.status === "GRADED") {
-      return { mode: "exam" as const, locked: true, attemptId: attempt.id, expiresAt: null }
+      throw new AppError("VALIDATION", "This paper has been submitted.")
     }
     return { mode: "practice" as const, locked: false, attemptId: null, expiresAt: null }
   }

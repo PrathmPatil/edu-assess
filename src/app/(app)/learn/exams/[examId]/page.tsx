@@ -30,13 +30,34 @@ async function Player({ params }: { params: Promise<{ examId: string }> }) {
     if (error instanceof AppError && error.code === "NOT_FOUND") notFound()
     throw error
   }
+  if (player.phase === "submitted") {
+    return (
+      <div className="space-y-5">
+        <BackLink href="/learn">Back to assessments</BackLink>
+        <div className="max-w-lg space-y-2">
+          <h1 className="font-heading text-3xl">{player.title}</h1>
+          <p className="text-sm leading-6 text-muted-foreground">
+            This paper is submitted. It cannot be opened again.
+            {player.examStatus === "PUBLISHED"
+              ? " The released result is ready."
+              : " Results appear after the school publishes them."}
+          </p>
+          {player.examStatus === "PUBLISHED" ? (
+            <Link href={`/learn/results/${player.examId}`} className="text-sm text-primary">
+              View the released result
+            </Link>
+          ) : null}
+        </div>
+      </div>
+    )
+  }
   let workspace = null
   try {
     workspace = await loadProgrammingWorkspace(actor, examId)
   } catch (error) {
     if (!(error instanceof AppError && error.code === "NOT_FOUND")) throw error
   }
-  if (workspace && (player.phase === "writing" || player.phase === "locked" || player.phase === "closed")) {
+  if (workspace && player.phase === "writing") {
     return <CodingWorkspace data={workspace} exitHref="/learn" />
   }
   return (
@@ -65,15 +86,14 @@ async function Player({ params }: { params: Promise<{ examId: string }> }) {
           <p className="mt-2 text-sm text-muted-foreground">This exam is not open.</p>
         </div>
       ) : null}
-      {player.phase === "writing" || player.phase === "locked" ? (
+      {player.phase === "writing" ? (
         <ExamPlayer
           examId={player.examId}
           attemptId={player.attemptId ?? ""}
           title={player.title}
           expiresAt={player.expiresAt}
           serverNow={player.serverNow}
-          locked={player.phase === "locked"}
-          timedOut={"timedOut" in player ? player.timedOut : false}
+          locked={false}
           questions={player.questions}
           initialAnswers={player.answers}
           sitting={player.sitting}

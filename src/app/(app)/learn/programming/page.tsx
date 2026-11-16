@@ -36,15 +36,15 @@ async function LearnProgramming() {
           placeholder="Paper or class"
           columns={["Paper", "Class", "Marks", "Minutes", "Status"]}
           items={papers.map((paper) => {
-            const sittable = studentCanSitExam(paper.status)
+            const sittable = studentCanSitExam(paper.status) && !paper.submitted
             const note = paper.submitted
-              ? "Submitted"
+              ? "Submitted. This paper cannot be opened again."
               : sittable
                 ? "Open"
                 : paper.scheduledOpenAt
                   ? `Opens ${formatWhen(paper.scheduledOpenAt)}`
                   : "Not open"
-            const title = sittable || paper.submitted ? (
+            const title = sittable ? (
               <Link href={`/learn/programming/${paper.examId}`} className="font-medium text-primary">
                 {paper.title}
               </Link>

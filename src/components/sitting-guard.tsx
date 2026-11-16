@@ -43,7 +43,6 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
   const [screenReady, setScreenReady] = useState(false)
   const [screenError, setScreenError] = useState("")
   const [away, setAway] = useState(false)
-  const [tabWarning, setTabWarning] = useState("")
   const streamRef = useRef<MediaStream | null>(null)
   const screenRef = useRef<MediaStream | null>(null)
   const lastSignal = useRef<Record<string, number>>({})
@@ -219,30 +218,21 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
     return () => window.clearInterval(timer)
   }, [devicesReady, needsDevices, policy.requireCamera, policy.requireMicrophone, report])
 
-  useEffect(() => {
-    if (!active || !policy.restrictTabChange) return
-    const onHide = () => {
-      if (document.visibilityState !== "hidden") return
-      setTabWarning("You left this exam tab. The invigilator can see that.")
-      report("TAB_LEFT")
-    }
-    document.addEventListener("visibilitychange", onHide)
-    return () => document.removeEventListener("visibilitychange", onHide)
-  }, [active, policy.restrictTabChange, report])
+  const pausesOnLeave = needsScreen || (active && policy.restrictTabChange)
 
   useEffect(() => {
-    if (!needsScreen) return
+    if (!pausesOnLeave) return
     const onHide = () => {
       if (document.visibilityState === "hidden") {
         setAway(true)
-        report("SCREEN_AWAY")
+        report(needsScreen ? "SCREEN_AWAY" : "TAB_LEFT")
         return
       }
       setAway(false)
     }
     document.addEventListener("visibilitychange", onHide)
     return () => document.removeEventListener("visibilitychange", onHide)
-  }, [needsScreen, report])
+  }, [needsScreen, pausesOnLeave, report])
 
   function blockTransfer(event: { preventDefault: () => void; type: string }) {
     if (!active || !policy.restrictCopyPaste) return
@@ -266,7 +256,7 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
   const titles = sittingNotes(policy).map((note) => note.title)
   const devicesBlocked = needsDevices && !devicesReady
   const screenBlocked = needsScreen && !screenReady
-  const awayBlocked = needsScreen && screenReady && away
+  const awayBlocked = pausesOnLeave && away && !devicesBlocked && !screenBlocked
   const blocked = devicesBlocked || screenBlocked || awayBlocked
 
   const cover = blocked ? (
@@ -335,8 +325,8 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
       onContextMenu: blockMenu,
     },
     titles,
-    tabWarning,
-    dismissTab: () => setTabWarning(""),
+    tabWarning: "",
+    dismissTab: () => undefined,
     cover,
     preview: null,
     microphoneOn: needsDevices && devicesReady && policy.requireMicrophone,
