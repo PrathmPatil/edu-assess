@@ -28,6 +28,7 @@ function confirmLabel(title: string) {
   if (/^delete/i.test(title)) return "Delete"
   if (/^close/i.test(title)) return "Close exam"
   if (/^send/i.test(title)) return "Send results"
+  if (/^publish/i.test(title)) return "Publish results"
   if (/^replace/i.test(title)) return "Replace question"
   return "Confirm"
 }

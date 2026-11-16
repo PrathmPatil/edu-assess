@@ -200,6 +200,69 @@ export async function listGradingQueue(actor: Actor) {
   }))
 }
 
+export async function listMarkingBoard(actor: Actor) {
+  if (
+    !roleHas(actor.role, "grade.review") &&
+    !roleHas(actor.role, "grade.moderate")
+  ) {
+    throw new AppError("FORBIDDEN", "You do not have a marking queue.")
+  }
+  const organizationId = requireOrg(actor)
+  const assigned =
+    actor.role === "EXAM_CONTROLLER"
+      ? null
+      : await getDb().teacherAssignment.findMany({
+          where: { organizationId, userId: actor.userId },
+          include: { classSubject: true },
+        })
+  const pairs = assigned?.map((row) => row.classSubject) ?? null
+  if (pairs && pairs.length === 0) return []
+  const attempts = await getDb().examAttempt.findMany({
+    where: {
+      organizationId,
+      exam: pairs
+        ? {
+            OR: pairs.map((pair) => ({
+              classSectionId: pair.classSectionId,
+              subjectId: pair.subjectId,
+            })),
+          }
+        : undefined,
+    },
+    include: {
+      student: true,
+      exam: { include: { subject: true, classSection: true } },
+      grades: true,
+    },
+    orderBy: [{ exam: { classSection: { gradeLabel: "asc" } } }, { student: { name: "asc" } }],
+  })
+  const enrollments = await getDb().enrollment.findMany({
+    where: { organizationId, studentId: { in: attempts.map((attempt) => attempt.studentId) } },
+  })
+  const roll = new Map(enrollments.map((row) => [`${row.classSectionId}:${row.studentId}`, row.rollNumber]))
+  return attempts.map((attempt) => {
+    const scored = attempt.grades.some((grade) => grade.finalMarks !== null)
+    const total = attempt.grades.reduce((sum, grade) => sum + (grade.finalMarks ?? 0), 0)
+    const maximum = attempt.grades.reduce((sum, grade) => sum + grade.maximumMarks, 0)
+    return {
+      attemptId: attempt.id,
+      studentName: attempt.student.name,
+      rollNumber: roll.get(`${attempt.exam.classSectionId}:${attempt.studentId}`) ?? "",
+      classSectionId: attempt.exam.classSectionId,
+      classLabel: `Class ${attempt.exam.classSection.gradeLabel} ${attempt.exam.classSection.division}`,
+      subjectId: attempt.exam.subjectId,
+      subjectName: attempt.exam.subject.name,
+      examId: attempt.exam.id,
+      examTitle: attempt.exam.title,
+      examStatus: attempt.exam.status,
+      attemptStatus: attempt.status,
+      pending: attempt.grades.filter((grade) => grade.status === "AI_SUGGESTED").length,
+      marks: scored || attempt.grades.length > 0 ? `${total}/${maximum || attempt.exam.totalMarks}` : "—",
+      submittedAt: attempt.submittedAt,
+    }
+  })
+}
+
 export async function getGradeReview(actor: Actor, attemptId: string) {
   const organizationId = requireOrg(actor)
   const attempt = await getDb().examAttempt.findFirst({

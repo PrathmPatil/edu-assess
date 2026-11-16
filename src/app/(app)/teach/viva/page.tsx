@@ -55,7 +55,7 @@ async function Vivas() {
         <RecordFilters
           groupLabel="Subject"
           placeholder="Viva or class"
-          listClassName="space-y-2"
+          columns={["Viva", "Subject", "Class", "Waiting", "Transcript"]}
           items={templates.map((template) => {
             const waiting = template.sessions.filter((session) => session.status === "SUBMITTED").length
             const label = classLabel(template.classSection.gradeLabel, template.classSection.division)
@@ -65,21 +65,21 @@ async function Vivas() {
               group: template.subject.name,
               status: waiting > 0 ? "Waiting for a score" : "No score waiting",
               content: (
-                <li className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
-                  <p className="font-medium">{template.title}</p>
-                  <p className="text-muted-foreground">
-                    {template.subject.name} · {label} · {waiting} waiting for a score
-                  </p>
-                  <ul className="mt-2 space-y-1">
-                    {template.sessions.map((session) => (
-                      <li key={session.id}>
-                        <Link href={`/teach/viva/${session.id}`} className="text-primary">
-                          Open transcript · {session.status.toLowerCase().replaceAll("_", " ")}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
+                <tr className="border-b border-border/70 last:border-0">
+                  <td className="whitespace-nowrap px-3 py-3 font-medium">{template.title}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{template.subject.name}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{label}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{waiting}</td>
+                  <td className="px-3 py-3">
+                    {template.sessions.length === 0
+                      ? "—"
+                      : template.sessions.map((session) => (
+                          <Link key={session.id} href={`/teach/viva/${session.id}`} className="mr-3 text-primary">
+                            {session.status.toLowerCase().replaceAll("_", " ")}
+                          </Link>
+                        ))}
+                  </td>
+                </tr>
               ),
             }
           })}

@@ -46,6 +46,7 @@ import {
   closeExam,
   generatePaper,
   openExam,
+  publishClassSubject,
   publishResults,
   regenerateExamQuestion,
   reopenAttempt,
@@ -399,6 +400,23 @@ export async function publishAction(_state: ActionState, formData: FormData): Pr
     notice = summary ? `Results published. ${summary.notice}` : "Results published. Send them again from the class sheet."
     revalidatePath(`/control/exams/${examId}`)
     revalidatePath(`/control/exams/${examId}/results`)
+    revalidatePath("/notifications")
+    revalidatePath("/learn")
+    revalidatePath("/family")
+  })
+  return result ?? { notice }
+}
+
+export async function publishClassSubjectAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  let notice = "Results published."
+  const classSectionId = field(formData, "classSectionId")
+  const subjectId = field(formData, "subjectId")
+  const result = await runAction(async () => {
+    const actor = await requireActor()
+    notice = await publishClassSubject(actor, classSectionId, subjectId)
+    revalidatePath("/control/grading")
+    revalidatePath("/teach/grading")
+    revalidatePath("/control")
     revalidatePath("/notifications")
     revalidatePath("/learn")
     revalidatePath("/family")

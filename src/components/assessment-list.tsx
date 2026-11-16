@@ -2,9 +2,10 @@
 
 import Link from "next/link"
 import { useMemo, useState } from "react"
+import { Select } from "@/components/forms"
+import { Pager, pageWindow } from "@/components/pager"
 import { StatusPill } from "@/components/status-pill"
 import { Input } from "@/components/ui/input"
-import { Select } from "@/components/forms"
 
 export type AssessmentGroup = "open" | "submitted" | "results" | "closed"
 
@@ -31,6 +32,7 @@ export function AssessmentList({ items }: { items: AssessmentCard[] }) {
   const [query, setQuery] = useState("")
   const [subject, setSubject] = useState("all")
   const [group, setGroup] = useState<AssessmentGroup | "all">("all")
+  const [page, setPage] = useState(0)
   const subjects = useMemo(
     () => [...new Set(items.map((item) => item.subject))].sort((a, b) => a.localeCompare(b)),
     [items],
@@ -45,6 +47,13 @@ export function AssessmentList({ items }: { items: AssessmentCard[] }) {
     })
   }, [group, items, query, subject])
   const filtering = query.trim() !== "" || subject !== "all" || group !== "all"
+  const slice = pageWindow(filtered, page)
+  function choose(next: { query?: string; subject?: string; group?: AssessmentGroup | "all" }) {
+    if (next.query !== undefined) setQuery(next.query)
+    if (next.subject !== undefined) setSubject(next.subject)
+    if (next.group !== undefined) setGroup(next.group)
+    setPage(0)
+  }
 
   return (
     <div className="space-y-4">
@@ -54,7 +63,7 @@ export function AssessmentList({ items }: { items: AssessmentCard[] }) {
             <span className="text-xs font-medium text-muted-foreground">Search</span>
             <Input
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => choose({ query: event.target.value })}
               placeholder="Title or subject"
               aria-label="Search assessments"
               className="h-10 bg-background"
@@ -62,7 +71,7 @@ export function AssessmentList({ items }: { items: AssessmentCard[] }) {
           </label>
           <label className="block space-y-1">
             <span className="text-xs font-medium text-muted-foreground">Subject</span>
-            <Select aria-label="Subject" value={subject} onChange={(event) => setSubject(event.target.value)}>
+            <Select aria-label="Subject" value={subject} onChange={(event) => choose({ subject: event.target.value })}>
               <option value="all">All subjects</option>
               {subjects.map((name) => (
                 <option key={name} value={name}>
@@ -82,7 +91,7 @@ export function AssessmentList({ items }: { items: AssessmentCard[] }) {
                   key={item.id}
                   type="button"
                   aria-pressed={selected}
-                  onClick={() => setGroup(item.id)}
+                  onClick={() => choose({ group: item.id })}
                   className={`rounded-full border px-3 py-1 text-sm ${
                     selected
                       ? "border-[#b7d7a4] bg-[#e7f6df] text-[#243024]"
@@ -99,11 +108,7 @@ export function AssessmentList({ items }: { items: AssessmentCard[] }) {
             <button
               type="button"
               className="text-sm text-primary underline-offset-2 hover:underline"
-              onClick={() => {
-                setQuery("")
-                setSubject("all")
-                setGroup("all")
-              }}
+              onClick={() => choose({ query: "", subject: "all", group: "all" })}
             >
               Clear filters
             </button>
@@ -111,43 +116,47 @@ export function AssessmentList({ items }: { items: AssessmentCard[] }) {
         </div>
       </div>
       <p className="text-sm text-muted-foreground" aria-live="polite">
-        {filtered.length === items.length
-          ? `${items.length} ${items.length === 1 ? "assessment" : "assessments"}`
-          : `${filtered.length} of ${items.length} assessments`}
+        {filtered.length === 0 ? "0 assessments" : `Showing ${slice.from}–${slice.to} of ${filtered.length}`}
       </p>
       {filtered.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border bg-card p-5 text-sm text-muted-foreground">
           Nothing matches these filters.
         </p>
       ) : (
-        <ul className="space-y-3">
-          {filtered.map((item) => {
-            const body = (
-              <>
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="font-heading text-xl">{item.title}</p>
-                    <p className="text-sm text-muted-foreground">{item.detail}</p>
-                  </div>
-                  {item.pill ? <StatusPill value={item.pill} /> : null}
-                </div>
-                <p className="mt-2 text-sm text-muted-foreground">{item.note}</p>
-              </>
-            )
-            return (
-              <li key={item.id} className="rounded-xl border border-border bg-card p-4">
-                {item.href ? (
-                  <Link href={item.href} className="block hover:opacity-90">
-                    {body}
-                  </Link>
-                ) : (
-                  body
-                )}
-              </li>
-            )
-          })}
-        </ul>
+        <div className="max-w-full overflow-x-auto rounded-xl border border-border bg-card">
+          <table className="w-max min-w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-border text-xs text-muted-foreground">
+                {["Paper", "Subject", "Status", "Note"].map((column) => (
+                  <th key={column} className="whitespace-nowrap px-3 py-2 font-medium">
+                    {column}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {slice.rows.map((item) => (
+                <tr key={item.id} className="border-b border-border/70 last:border-0">
+                  <td className="px-3 py-3">
+                    {item.href ? (
+                      <Link href={item.href} className="font-medium text-primary">
+                        {item.title}
+                      </Link>
+                    ) : (
+                      <span className="font-medium">{item.title}</span>
+                    )}
+                    <span className="block text-xs text-muted-foreground">{item.detail}</span>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3">{item.subject}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{item.pill ? <StatusPill value={item.pill} /> : "—"}</td>
+                  <td className="px-3 py-3 text-muted-foreground">{item.note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
+      <Pager page={slice.current} pages={slice.pages} onPage={setPage} />
     </div>
   )
 }

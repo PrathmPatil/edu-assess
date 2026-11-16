@@ -49,27 +49,31 @@ async function PlatformHome() {
       <RecordFilters
         groupLabel="Board"
         placeholder="School, city, or code"
+        columns={["School", "Place", "Board", "People", "Papers", "Status"]}
         items={schools.map((school) => {
-          const place = `${school.code} · ${school.city || "City not set"} · ${school.board}`
-          const counts = `${school.staffCount} staff · ${school.studentCount} students · ${school.examCount} papers`
+          const place = `${school.code} · ${school.city || "City not set"}`
           return {
             id: school.id,
-            text: `${school.name} ${place} ${counts}`,
+            text: `${school.name} ${place} ${school.board} ${school.staffCount} ${school.studentCount}`,
             group: school.board,
             status: ORG_STATUS_LABEL[school.status] ?? school.status,
             content: (
-              <li>
-                <Link href={`/platform/schools/${school.id}`} className="block rounded-xl border border-border bg-card p-4 hover:bg-accent">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <p className="font-heading text-xl">{school.name}</p>
-                      <p className="text-sm text-muted-foreground">{place}</p>
-                    </div>
-                    <StatusPill value={school.status} />
-                  </div>
-                  <p className="mt-2 text-sm text-muted-foreground">{counts}</p>
-                </Link>
-              </li>
+              <tr className="border-b border-border/70 last:border-0">
+                <td className="whitespace-nowrap px-3 py-3">
+                  <Link href={`/platform/schools/${school.id}`} className="font-medium text-primary">
+                    {school.name}
+                  </Link>
+                </td>
+                <td className="whitespace-nowrap px-3 py-3">{place}</td>
+                <td className="whitespace-nowrap px-3 py-3">{school.board}</td>
+                <td className="whitespace-nowrap px-3 py-3">
+                  {school.staffCount} staff · {school.studentCount} students
+                </td>
+                <td className="whitespace-nowrap px-3 py-3">{school.examCount}</td>
+                <td className="whitespace-nowrap px-3 py-3">
+                  <StatusPill value={school.status} />
+                </td>
+              </tr>
             ),
           }
         })}

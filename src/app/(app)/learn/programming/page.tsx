@@ -34,37 +34,35 @@ async function LearnProgramming() {
       ) : (
         <RecordFilters
           placeholder="Paper or class"
+          columns={["Paper", "Class", "Marks", "Minutes", "Status"]}
           items={papers.map((paper) => {
-            const detail = `${paper.classLabel} · ${paper.totalMarks} marks · ${paper.durationMinutes} min`
             const sittable = studentCanSitExam(paper.status)
             const note = paper.submitted
-              ? "Submitted. A teacher confirms the mark."
+              ? "Submitted"
               : sittable
-                ? "Open the coding test"
+                ? "Open"
                 : paper.scheduledOpenAt
-                  ? `Opens ${formatWhen(paper.scheduledOpenAt)}.`
-                  : "Not open yet."
-            const body = (
-              <>
-                <p className="font-heading text-xl">{paper.title}</p>
-                <p className="text-sm text-muted-foreground">{detail}</p>
-                <p className={`mt-2 text-sm ${sittable || paper.submitted ? "text-primary" : "text-muted-foreground"}`}>{note}</p>
-              </>
+                  ? `Opens ${formatWhen(paper.scheduledOpenAt)}`
+                  : "Not open"
+            const title = sittable || paper.submitted ? (
+              <Link href={`/learn/programming/${paper.examId}`} className="font-medium text-primary">
+                {paper.title}
+              </Link>
+            ) : (
+              <span className="font-medium">{paper.title}</span>
             )
             return {
               id: paper.examId,
-              text: `${paper.title} ${detail} ${note}`,
+              text: `${paper.title} ${paper.classLabel} ${note}`,
               status: paper.submitted ? "Submitted" : sittable ? "Open" : "Not open",
               content: (
-                <li className="rounded-xl border border-border bg-card p-4">
-                  {sittable || paper.submitted ? (
-                    <Link href={`/learn/programming/${paper.examId}`} className="block hover:opacity-90">
-                      {body}
-                    </Link>
-                  ) : (
-                    body
-                  )}
-                </li>
+                <tr className="border-b border-border/70 last:border-0">
+                  <td className="whitespace-nowrap px-3 py-3">{title}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{paper.classLabel}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{paper.totalMarks}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{paper.durationMinutes}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{note}</td>
+                </tr>
               ),
             }
           })}

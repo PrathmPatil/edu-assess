@@ -37,22 +37,27 @@ async function List() {
         <RecordFilters
           groupLabel="Subject"
           placeholder="Viva or subject"
-          listClassName="space-y-2"
+          columns={["Viva", "Subject", "Status", "Score"]}
           items={sessions.map((session) => {
             const state = session.status.toLowerCase().replaceAll("_", " ")
-            const detail = `${session.template.subject.name} · ${state}${session.status === "APPROVED" ? ` · ${session.score} / ${session.maximumMarks}` : ""}`
             return {
               id: session.id,
-              text: `${session.template.title} ${detail}`,
+              text: `${session.template.title} ${session.template.subject.name} ${state}`,
               group: session.template.subject.name,
               status: state,
               content: (
-                <li className="rounded-xl border border-border bg-card p-4">
-                  <Link href={`/learn/viva/${session.id}`} className="font-medium">
-                    {session.template.title}
-                  </Link>
-                  <p className="text-sm text-muted-foreground">{detail}</p>
-                </li>
+                <tr className="border-b border-border/70 last:border-0">
+                  <td className="whitespace-nowrap px-3 py-3">
+                    <Link href={`/learn/viva/${session.id}`} className="font-medium text-primary">
+                      {session.template.title}
+                    </Link>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3">{session.template.subject.name}</td>
+                  <td className="whitespace-nowrap px-3 py-3 capitalize">{state}</td>
+                  <td className="whitespace-nowrap px-3 py-3">
+                    {session.status === "APPROVED" ? `${session.score} / ${session.maximumMarks}` : "—"}
+                  </td>
+                </tr>
               ),
             }
           })}

@@ -32,26 +32,27 @@ export async function AuditList() {
   }
   return (
     <RecordFilters
-      listTag="ol"
       groupLabel="Action"
       placeholder="Person, action, or reason"
+      columns={["Action", "Person", "When", "Reason"]}
       items={rows.map((row) => {
         const when = formatWhen(row.createdAt)
-        const detail = `${row.actor.name}${row.organization ? ` · ${row.organization.name}` : ""}${row.reason ? ` · ${row.reason}` : ""}`
         return {
           id: row.id,
-          text: `${row.action} ${detail} ${when}`,
+          text: `${row.action} ${row.actor.name} ${row.organization?.name ?? ""} ${row.reason} ${when}`,
           group: row.action,
           content: (
-            <li className="rounded-xl border border-border bg-card p-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="font-medium">{row.action}</p>
-                <time className="text-xs text-muted-foreground" dateTime={row.createdAt.toISOString()}>
-                  {when}
-                </time>
-              </div>
-              <p className="mt-1 text-sm text-muted-foreground">{detail}</p>
-            </li>
+            <tr className="border-b border-border/70 last:border-0">
+              <td className="whitespace-nowrap px-3 py-3 font-medium">{row.action}</td>
+              <td className="whitespace-nowrap px-3 py-3">
+                {row.actor.name}
+                {row.organization ? <span className="block text-xs text-muted-foreground">{row.organization.name}</span> : null}
+              </td>
+              <td className="whitespace-nowrap px-3 py-3">
+                <time dateTime={row.createdAt.toISOString()}>{when}</time>
+              </td>
+              <td className="px-3 py-3 text-muted-foreground">{row.reason || "—"}</td>
+            </tr>
           ),
         }
       })}

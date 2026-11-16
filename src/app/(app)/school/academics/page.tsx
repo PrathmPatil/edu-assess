@@ -55,14 +55,20 @@ async function Academics() {
           ) : (
             <RecordFilters
               placeholder="Year"
-              listClassName="space-y-2 text-sm"
+              columns={["Year", "Starts", "Ends", "State"]}
               items={years.map((year) => {
-                const label = `${year.name}${year.isCurrent ? " · current" : ""} · ${formatDate(year.startsOn)} – ${formatDate(year.endsOn)}`
                 return {
                   id: year.id,
-                  text: label,
+                  text: `${year.name} ${formatDate(year.startsOn)} ${formatDate(year.endsOn)}`,
                   status: year.isCurrent ? "Current" : "Other",
-                  content: <li className="rounded-lg border border-border bg-card px-3 py-2">{label}</li>,
+                  content: (
+                    <tr className="border-b border-border/70 last:border-0">
+                      <td className="whitespace-nowrap px-3 py-3">{year.name}</td>
+                      <td className="whitespace-nowrap px-3 py-3">{formatDate(year.startsOn)}</td>
+                      <td className="whitespace-nowrap px-3 py-3">{formatDate(year.endsOn)}</td>
+                      <td className="whitespace-nowrap px-3 py-3">{year.isCurrent ? "Current" : "Other"}</td>
+                    </tr>
+                  ),
                 }
               })}
             />
@@ -95,14 +101,19 @@ async function Academics() {
             <RecordFilters
               groupLabel="Year"
               placeholder="Class or year"
-              listClassName="space-y-2 text-sm"
+              columns={["Class", "Year"]}
               items={classes.map((item) => {
-                const label = `${classLabel(item.gradeLabel, item.division)} · ${item.academicYear.name}`
+                const label = classLabel(item.gradeLabel, item.division)
                 return {
                   id: item.id,
-                  text: label,
+                  text: `${label} ${item.academicYear.name}`,
                   group: item.academicYear.name,
-                  content: <li className="rounded-lg border border-border bg-card px-3 py-2">{label}</li>,
+                  content: (
+                    <tr className="border-b border-border/70 last:border-0">
+                      <td className="whitespace-nowrap px-3 py-3">{label}</td>
+                      <td className="whitespace-nowrap px-3 py-3">{item.academicYear.name}</td>
+                    </tr>
+                  ),
                 }
               })}
             />
@@ -141,14 +152,15 @@ async function Academics() {
           ) : (
             <RecordFilters
               placeholder="Subject or code"
-              listClassName="space-y-2 text-sm"
+              columns={["Subject", "Code"]}
               items={subjects.map((subject) => ({
                 id: subject.id,
                 text: `${subject.name} ${subject.code}`,
                 content: (
-                  <li className="rounded-lg border border-border bg-card px-3 py-2">
-                    {subject.name} · {subject.code}
-                  </li>
+                  <tr className="border-b border-border/70 last:border-0">
+                    <td className="whitespace-nowrap px-3 py-3">{subject.name}</td>
+                    <td className="whitespace-nowrap px-3 py-3">{subject.code}</td>
+                  </tr>
                 ),
               }))}
             />
@@ -177,15 +189,15 @@ async function Academics() {
           ) : (
             <RecordFilters
               placeholder="Teacher name or email"
-              listClassName="space-y-2 text-sm"
+              columns={["Teacher", "Email"]}
               items={teacherRows.map((teacher) => ({
                 id: teacher.id,
                 text: `${teacher.name} ${teacher.email}`,
                 content: (
-                  <li className="rounded-lg border border-border bg-card px-3 py-2">
-                    {teacher.name}
-                    <span className="block text-muted-foreground">{teacher.email}</span>
-                  </li>
+                  <tr className="border-b border-border/70 last:border-0">
+                    <td className="whitespace-nowrap px-3 py-3">{teacher.name}</td>
+                    <td className="whitespace-nowrap px-3 py-3">{teacher.email}</td>
+                  </tr>
                 ),
               }))}
             />
@@ -217,7 +229,7 @@ async function Academics() {
           <RecordFilters
             groupLabel="Subject"
             placeholder="Class, subject, or teacher"
-            listClassName="space-y-2 text-sm"
+            columns={["Class", "Subject", "Teacher"]}
             items={offerings.map((offering) => {
               const label = classLabel(offering.classSection.gradeLabel, offering.classSection.division)
               const teachers = offering.teacherAssignments.length
@@ -229,10 +241,11 @@ async function Academics() {
                 group: offering.subject.name,
                 status: offering.teacherAssignments.length ? "Teacher assigned" : "No teacher",
                 content: (
-                  <li className="rounded-lg border border-border bg-card px-3 py-2">
-                    {label} · {offering.subject.name}
-                    <span className="text-muted-foreground"> · {teachers}</span>
-                  </li>
+                  <tr className="border-b border-border/70 last:border-0">
+                    <td className="whitespace-nowrap px-3 py-3">{label}</td>
+                    <td className="whitespace-nowrap px-3 py-3">{offering.subject.name}</td>
+                    <td className="px-3 py-3">{teachers}</td>
+                  </tr>
                 ),
               }
             })}
@@ -299,7 +312,7 @@ async function Academics() {
             <RecordFilters
               groupLabel="Class"
               placeholder="Student, roll, or class"
-              listClassName="space-y-2 text-sm"
+              columns={["Student", "Roll", "Class"]}
               items={enrollments.map((row) => {
                 const label = classLabel(row.classSection.gradeLabel, row.classSection.division)
                 return {
@@ -307,9 +320,11 @@ async function Academics() {
                   text: `${row.student.name} ${row.rollNumber} ${label}`,
                   group: label,
                   content: (
-                    <li className="rounded-lg border border-border bg-card px-3 py-2">
-                      {row.student.name} · roll {row.rollNumber} · {label}
-                    </li>
+                    <tr className="border-b border-border/70 last:border-0">
+                      <td className="whitespace-nowrap px-3 py-3">{row.student.name}</td>
+                      <td className="whitespace-nowrap px-3 py-3">{row.rollNumber}</td>
+                      <td className="whitespace-nowrap px-3 py-3">{label}</td>
+                    </tr>
                   ),
                 }
               })}
@@ -353,15 +368,16 @@ async function Academics() {
           ) : (
             <RecordFilters
               placeholder="Chapter or outcome"
-              listClassName="space-y-2 text-sm"
+              columns={["Chapter", "Topic", "Outcome"]}
               items={topics.map((topic) => ({
                 id: topic.id,
                 text: `${topic.chapter} ${topic.title} ${topic.learningOutcome}`,
                 content: (
-                  <li className="rounded-lg border border-border bg-card px-3 py-2">
-                    {topic.chapter} · {topic.title}
-                    <span className="block text-muted-foreground">{topic.learningOutcome}</span>
-                  </li>
+                  <tr className="border-b border-border/70 last:border-0">
+                    <td className="whitespace-nowrap px-3 py-3">{topic.chapter}</td>
+                    <td className="whitespace-nowrap px-3 py-3">{topic.title}</td>
+                    <td className="px-3 py-3 text-muted-foreground">{topic.learningOutcome}</td>
+                  </tr>
                 ),
               }))}
             />
@@ -403,16 +419,16 @@ async function Academics() {
             <RecordFilters
               groupLabel="Subject"
               placeholder="Syllabus title"
-              listClassName="space-y-2 text-sm"
+              columns={["Syllabus", "Subject"]}
               items={documents.map((document) => ({
                 id: document.id,
                 text: `${document.title} ${document.subject.name}`,
                 group: document.subject.name,
                 content: (
-                  <li className="rounded-lg border border-border bg-card px-3 py-2">
-                    {document.title}
-                    <span className="block text-muted-foreground">{document.subject.name}</span>
-                  </li>
+                  <tr className="border-b border-border/70 last:border-0">
+                    <td className="px-3 py-3">{document.title}</td>
+                    <td className="whitespace-nowrap px-3 py-3">{document.subject.name}</td>
+                  </tr>
                 ),
               }))}
             />

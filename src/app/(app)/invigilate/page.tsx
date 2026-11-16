@@ -57,7 +57,7 @@ async function Sitting() {
                     <div className="mt-3">
                       <RecordFilters
                         placeholder="Student name"
-                        listClassName="space-y-2 text-sm"
+                        columns={["Student", "Script", "Sitting", "Camera"]}
                         items={exam.students.map((student) => {
                           const state = ATTEMPT_STATUS_LABEL[student.status] ?? student.status
                           return {
@@ -65,20 +65,22 @@ async function Sitting() {
                             text: `${student.name} ${state} ${student.notes.join(" ")}`,
                             status: state,
                             content: (
-                              <li>
-                                <p>
-                                  {student.name} · {state}
-                                </p>
-                                {student.notes.length > 0 ? <p className="text-muted-foreground">{student.notes.join(" · ")}</p> : null}
-                                {exam.rules.requireCamera && student.recordingBytes > 0 ? (
-                                  <a href={`/api/exams/recording?attemptId=${student.attemptId}`} className="text-primary">
-                                    Watch camera recording
-                                  </a>
-                                ) : null}
-                                {exam.rules.requireCamera && student.recordingBytes === 0 && student.status === "IN_PROGRESS" ? (
-                                  <p className="text-muted-foreground">Camera recording has not arrived yet.</p>
-                                ) : null}
-                              </li>
+                              <tr className="border-b border-border/70 last:border-0">
+                                <td className="whitespace-nowrap px-3 py-3 font-medium">{student.name}</td>
+                                <td className="whitespace-nowrap px-3 py-3">{state}</td>
+                                <td className="px-3 py-3 text-muted-foreground">{student.notes.join(" · ") || "—"}</td>
+                                <td className="whitespace-nowrap px-3 py-3">
+                                  {exam.rules.requireCamera && student.recordingBytes > 0 ? (
+                                    <a href={`/api/exams/recording?attemptId=${student.attemptId}`} className="text-primary">
+                                      Watch
+                                    </a>
+                                  ) : exam.rules.requireCamera && student.status === "IN_PROGRESS" ? (
+                                    "Not arrived"
+                                  ) : (
+                                    "—"
+                                  )}
+                                </td>
+                              </tr>
                             ),
                           }
                         })}

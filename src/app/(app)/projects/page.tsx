@@ -41,20 +41,25 @@ async function Projects() {
         <RecordFilters
           groupLabel="Subject"
           placeholder="Project, class, or subject"
+          columns={["Project", "Class", "Subject", "Files", "Messages"]}
           items={desk.projects.map((project) => {
-            const detail = `${project.classLabel} · ${project.subjectName} · ${project.fileCount} ${project.fileCount === 1 ? "file" : "files"} · ${project.messageCount} ${project.messageCount === 1 ? "message" : "messages"}`
             return {
               id: project.id,
-              text: `${project.title} ${detail} ${project.brief ?? ""}`,
+              text: `${project.title} ${project.classLabel} ${project.subjectName} ${project.brief ?? ""}`,
               group: project.subjectName,
               content: (
-                <li>
-                  <Link href={`/projects/${project.id}`} className="block rounded-xl border border-border bg-card p-4 hover:bg-muted/40">
-                    <h2 className="font-heading text-xl">{project.title}</h2>
-                    <p className="text-sm text-muted-foreground">{detail}</p>
-                    {project.brief ? <p className="mt-2 text-sm leading-6">{project.brief}</p> : null}
-                  </Link>
-                </li>
+                <tr className="border-b border-border/70 last:border-0">
+                  <td className="px-3 py-3">
+                    <Link href={`/projects/${project.id}`} className="font-medium text-primary">
+                      {project.title}
+                    </Link>
+                    {project.brief ? <span className="block text-xs text-muted-foreground">{project.brief}</span> : null}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3">{project.classLabel}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{project.subjectName}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{project.fileCount}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{project.messageCount}</td>
+                </tr>
               ),
             }
           })}

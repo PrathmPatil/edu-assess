@@ -40,8 +40,8 @@ export function ProgrammingDeskView({
 
       <RecordFilters
         groupLabel="Class"
-        listClassName="grid gap-3 sm:grid-cols-2"
         placeholder="Class or teacher"
+        columns={["Class", "Paper", "Teacher", "Status", "Open"]}
         items={desk.papers.map((paper) => {
           const href = paper.examId ? linkFor?.(paper) ?? null : null
           const solve = paper.examId ? solveFor?.(paper) ?? null : null
@@ -53,32 +53,28 @@ export function ProgrammingDeskView({
             group: label,
             status: paper.status ? EXAM_STATUS_LABEL[paper.status] ?? paper.status : "Not set",
             content: (
-              <li>
-                <article className="h-full rounded-xl border border-border bg-card p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <h2 className="font-heading text-xl">{label}</h2>
-                      <p className="text-sm text-muted-foreground">{paper.title}</p>
-                    </div>
-                    {paper.status ? <StatusPill value={paper.status} /> : <span className="text-xs text-muted-foreground">Not set yet</span>}
-                  </div>
-                  <p className="mt-3 text-sm text-muted-foreground">
-                    {paper.teachers.length > 0 ? `Assigned to ${teachers}.` : "No teacher assigned yet."}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-3">
-                    {solve ? (
-                      <Link href={solve} className="text-sm text-primary">
-                        Open the coding test
-                      </Link>
-                    ) : null}
-                    {href ? (
-                      <Link href={href} className="text-sm text-primary">
-                        Open the {label} paper
-                      </Link>
-                    ) : null}
-                  </div>
-                </article>
-              </li>
+              <tr className="border-b border-border/70 last:border-0">
+                <td className="whitespace-nowrap px-3 py-3 font-medium">{label}</td>
+                <td className="whitespace-nowrap px-3 py-3">{paper.title}</td>
+                <td className="px-3 py-3">{teachers}</td>
+                <td className="whitespace-nowrap px-3 py-3">
+                  {paper.status ? <StatusPill value={paper.status} /> : "Not set"}
+                </td>
+                <td className="whitespace-nowrap px-3 py-3">
+                  {solve ? (
+                    <Link href={solve} className="mr-3 text-primary">
+                      Coding test
+                    </Link>
+                  ) : null}
+                  {href ? (
+                    <Link href={href} className="text-primary">
+                      Paper
+                    </Link>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+              </tr>
             ),
           }
         })}

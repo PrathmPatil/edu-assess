@@ -2,6 +2,7 @@
 
 import { Fragment, useMemo, useState, type ReactNode } from "react"
 import { Select } from "@/components/forms"
+import { Pager, pageWindow } from "@/components/pager"
 import { Input } from "@/components/ui/input"
 
 export type FilterRecord = {
@@ -20,6 +21,7 @@ export function RecordFilters({
   listClassName = "space-y-3",
   listTag = "ul",
   empty = "Nothing matches these filters.",
+  columns,
 }: {
   items: FilterRecord[]
   groupLabel?: string
@@ -28,10 +30,12 @@ export function RecordFilters({
   listClassName?: string
   listTag?: "ul" | "ol"
   empty?: string
+  columns?: string[]
 }) {
   const [query, setQuery] = useState("")
   const [group, setGroup] = useState("all")
   const [status, setStatus] = useState("all")
+  const [page, setPage] = useState(0)
   const groups = useMemo(
     () => [...new Set(items.map((item) => item.group).filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b)),
     [items],
@@ -49,7 +53,14 @@ export function RecordFilters({
       return item.text.toLowerCase().includes(needle)
     })
   }, [group, items, query, status])
+  const slice = pageWindow(filtered, page)
   const filtering = query.trim() !== "" || group !== "all" || status !== "all"
+  function choose(next: { query?: string; group?: string; status?: string }) {
+    if (next.query !== undefined) setQuery(next.query)
+    if (next.group !== undefined) setGroup(next.group)
+    if (next.status !== undefined) setStatus(next.status)
+    setPage(0)
+  }
   const ListTag = listTag
   const statusAsChips = statuses.length > 1 && statuses.length <= 6
 
@@ -61,7 +72,7 @@ export function RecordFilters({
             <span className="text-xs font-medium text-muted-foreground">Search</span>
             <Input
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => choose({ query: event.target.value })}
               placeholder={placeholder}
               aria-label="Search this list"
               className="h-10 bg-background"
@@ -70,7 +81,7 @@ export function RecordFilters({
           {groups.length > 1 ? (
             <label className="block space-y-1">
               <span className="text-xs font-medium text-muted-foreground">{groupLabel}</span>
-              <Select aria-label={groupLabel} value={group} onChange={(event) => setGroup(event.target.value)}>
+              <Select aria-label={groupLabel} value={group} onChange={(event) => choose({ group: event.target.value })}>
                 <option value="all">All</option>
                 {groups.map((name) => (
                   <option key={name} value={name}>
@@ -83,7 +94,7 @@ export function RecordFilters({
           {!statusAsChips && statuses.length > 1 ? (
             <label className="block space-y-1">
               <span className="text-xs font-medium text-muted-foreground">{statusLabel}</span>
-              <Select aria-label={statusLabel} value={status} onChange={(event) => setStatus(event.target.value)}>
+              <Select aria-label={statusLabel} value={status} onChange={(event) => choose({ status: event.target.value })}>
                 <option value="all">All</option>
                 {statuses.map((name) => (
                   <option key={name} value={name}>
@@ -98,14 +109,14 @@ export function RecordFilters({
           <div className="flex flex-wrap items-center gap-2">
             {statusAsChips ? (
               <div role="group" aria-label={statusLabel} className="flex flex-wrap gap-2">
-                <StatusChip label="All" count={items.length} selected={status === "all"} onClick={() => setStatus("all")} />
+                <StatusChip label="All" count={items.length} selected={status === "all"} onClick={() => choose({ status: "all" })} />
                 {statuses.map((name) => (
                   <StatusChip
                     key={name}
                     label={name}
                     count={items.filter((item) => item.status === name).length}
                     selected={status === name}
-                    onClick={() => setStatus(name)}
+                    onClick={() => choose({ status: name })}
                   />
                 ))}
               </div>
@@ -114,11 +125,7 @@ export function RecordFilters({
               <button
                 type="button"
                 className="text-sm text-primary underline-offset-2 hover:underline"
-                onClick={() => {
-                  setQuery("")
-                  setGroup("all")
-                  setStatus("all")
-                }}
+                onClick={() => choose({ query: "", group: "all", status: "all" })}
               >
                 Clear filters
               </button>
@@ -127,19 +134,39 @@ export function RecordFilters({
         ) : null}
       </div>
       <p className="text-sm text-muted-foreground" aria-live="polite">
-        {filtered.length === items.length
-          ? `${items.length} ${items.length === 1 ? "row" : "rows"}`
-          : `${filtered.length} of ${items.length} rows`}
+        {filtered.length === 0
+          ? "0 rows"
+          : `Showing ${slice.from}–${slice.to} of ${filtered.length}`}
       </p>
       {filtered.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border bg-card p-5 text-sm text-muted-foreground">{empty}</p>
+      ) : columns ? (
+        <div className="max-w-full overflow-x-auto rounded-xl border border-border bg-card">
+          <table className="w-max min-w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-border text-xs text-muted-foreground">
+                {columns.map((column) => (
+                  <th key={column} className="whitespace-nowrap px-3 py-2 font-medium">
+                    {column}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {slice.rows.map((item) => (
+                <Fragment key={item.id}>{item.content}</Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <ListTag className={listClassName}>
-          {filtered.map((item) => (
+          {slice.rows.map((item) => (
             <Fragment key={item.id}>{item.content}</Fragment>
           ))}
         </ListTag>
       )}
+      <Pager page={slice.current} pages={slice.pages} onPage={setPage} />
     </div>
   )
 }

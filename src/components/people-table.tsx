@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
+import { Pager, pageWindow } from "@/components/pager"
 import { useFormStatus } from "react-dom"
 import { activateAction, deactivateAction, deletePersonAction, updatePersonAction } from "@/app/actions"
 import { ActionForm, Field, Select, SubmitButton } from "@/components/forms"
@@ -48,6 +49,7 @@ export function PeopleTable({
   const [query, setQuery] = useState(initialQuery)
   const [role, setRole] = useState(initialRole)
   const [status, setStatus] = useState(initialStatus)
+  const [page, setPage] = useState(0)
   const roles = useMemo(
     () => [...new Set(rows.map((row) => row.roleLabel))].sort((a, b) => a.localeCompare(b)),
     [rows],
@@ -62,6 +64,7 @@ export function PeopleTable({
     })
   }, [query, role, rows, status])
   const filtering = query.trim() !== "" || role !== "all" || status !== "all"
+  const slice = pageWindow(filtered, page)
   const router = useRouter()
   function remember(next: { query?: string; role?: string; status?: string }) {
     const nextQuery = next.query ?? query
@@ -70,6 +73,7 @@ export function PeopleTable({
     if (next.query !== undefined) setQuery(nextQuery)
     if (next.role !== undefined) setRole(nextRole)
     if (next.status !== undefined) setStatus(nextStatus)
+    setPage(0)
     const params = new URLSearchParams()
     if (nextQuery) params.set("q", nextQuery)
     if (nextRole !== "all") params.set("role", nextRole)
@@ -86,7 +90,10 @@ export function PeopleTable({
             <span className="text-xs font-medium text-muted-foreground">Search</span>
             <Input
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value)
+                setPage(0)
+              }}
               placeholder="Name, email, or class"
               aria-label="Search this list"
               className="h-10 bg-background"
@@ -132,9 +139,7 @@ export function PeopleTable({
         </div>
       </div>
       <p className="text-sm text-muted-foreground" aria-live="polite">
-        {filtered.length === rows.length
-          ? `${rows.length} ${rows.length === 1 ? "row" : "rows"}`
-          : `${filtered.length} of ${rows.length} rows`}
+        {filtered.length === 0 ? "0 rows" : `Showing ${slice.from}–${slice.to} of ${filtered.length}`}
       </p>
       {filtered.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border bg-card p-5 text-sm text-muted-foreground">
@@ -156,7 +161,7 @@ export function PeopleTable({
               </tr>
             </thead>
             <tbody>
-              {filtered.map((row) => (
+              {slice.rows.map((row) => (
                 <tr key={row.id} className="border-b border-border/70 last:border-0">
                   <td className="whitespace-nowrap px-3 py-3 font-medium">{row.name}</td>
                   <td className="whitespace-nowrap px-3 py-3">{row.email}</td>
@@ -222,6 +227,7 @@ export function PeopleTable({
           </table>
         </div>
       )}
+      <Pager page={slice.current} pages={slice.pages} onPage={setPage} />
     </div>
   )
 }

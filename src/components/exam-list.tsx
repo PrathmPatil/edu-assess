@@ -59,43 +59,46 @@ export function ExamList({
     <RecordFilters
       groupLabel="Subject"
       placeholder="Title, subject, or class"
+      columns={["Paper", "Subject", "Class", "Status", "Scripts", "Next"]}
       items={exams.map((exam) => {
         const href = hrefFor?.(exam)
-        const detail = `${exam.subjectName} · ${classLabel(exam.gradeLabel, exam.division)} · ${exam.totalMarks} marks · ${exam.durationMinutes} min`
-        const extra = [
-          `${exam.questionCount} questions`,
-          exam.assigned > 0 ? `${exam.submitted} of ${exam.assigned} scripts submitted` : "",
-          exam.scheduledOpenAt ? `opens ${formatWhen(exam.scheduledOpenAt)}` : "",
-          exam.scheduledCloseAt ? `closes ${formatWhen(exam.scheduledCloseAt)}` : "",
+        const label = classLabel(exam.gradeLabel, exam.division)
+        const scripts = exam.assigned > 0 ? `${exam.submitted} of ${exam.assigned}` : "—"
+        const schedule = [
+          exam.scheduledOpenAt ? `Opens ${formatWhen(exam.scheduledOpenAt)}` : "",
+          exam.scheduledCloseAt ? `Closes ${formatWhen(exam.scheduledCloseAt)}` : "",
         ].filter(Boolean).join(" · ")
-        const body = (
-          <>
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <p className="font-heading text-xl">{exam.title}</p>
-                <p className="text-sm text-muted-foreground">{detail}</p>
-              </div>
-              <StatusPill value={exam.status} />
-            </div>
-            <p className="mt-2 text-sm text-muted-foreground">{extra}</p>
-            <p className="mt-1 text-sm">{nextFor(exam)}</p>
-          </>
+        const title = href ? (
+          <Link href={href} className="font-medium text-primary">
+            {exam.title}
+          </Link>
+        ) : (
+          <span className="font-medium">{exam.title}</span>
         )
         return {
           id: exam.id,
-          text: `${exam.title} ${detail} ${extra}`,
+          text: `${exam.title} ${exam.subjectName} ${label} ${schedule}`,
           group: exam.subjectName,
           status: EXAM_STATUS_LABEL[exam.status] ?? exam.status,
           content: (
-            <li className="rounded-xl border border-border bg-card p-4">
-              {href ? (
-                <Link href={href} className="block hover:opacity-90">
-                  {body}
-                </Link>
-              ) : (
-                body
-              )}
-            </li>
+            <tr className="border-b border-border/70 last:border-0">
+              <td className="whitespace-nowrap px-3 py-3">
+                {title}
+                <span className="block text-xs text-muted-foreground">
+                  {exam.questionCount} questions · {exam.totalMarks} marks · {exam.durationMinutes} min
+                </span>
+              </td>
+              <td className="whitespace-nowrap px-3 py-3">{exam.subjectName}</td>
+              <td className="whitespace-nowrap px-3 py-3">{label}</td>
+              <td className="whitespace-nowrap px-3 py-3">
+                <StatusPill value={exam.status} />
+              </td>
+              <td className="whitespace-nowrap px-3 py-3">{scripts}</td>
+              <td className="px-3 py-3 text-muted-foreground">
+                {nextFor(exam)}
+                {schedule ? <span className="block">{schedule}</span> : null}
+              </td>
+            </tr>
           ),
         }
       })}

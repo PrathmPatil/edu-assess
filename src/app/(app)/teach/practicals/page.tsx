@@ -55,7 +55,7 @@ async function Practicals() {
         <RecordFilters
           groupLabel="Subject"
           placeholder="Practical or class"
-          listClassName="space-y-2"
+          columns={["Practical", "Subject", "Class", "Submissions"]}
           items={tasks.map((task) => {
             const label = classLabel(task.classSection.gradeLabel, task.classSection.division)
             return {
@@ -64,14 +64,16 @@ async function Practicals() {
               group: task.subject.name,
               status: task.submissions.length > 0 ? "Has submissions" : "No submissions",
               content: (
-                <li className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
-                  <Link href={`/teach/practicals/${task.id}`} className="font-medium">
-                    {task.title}
-                  </Link>
-                  <p className="text-muted-foreground">
-                    {task.subject.name} · {label} · {task.submissions.length} submissions
-                  </p>
-                </li>
+                <tr className="border-b border-border/70 last:border-0">
+                  <td className="whitespace-nowrap px-3 py-3">
+                    <Link href={`/teach/practicals/${task.id}`} className="font-medium text-primary">
+                      {task.title}
+                    </Link>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3">{task.subject.name}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{label}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{task.submissions.length}</td>
+                </tr>
               ),
             }
           })}

@@ -1,17 +1,9 @@
 import { RecordFilters } from "@/components/record-filters"
-import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { formatWhen } from "@/lib/format"
 import { requireActor } from "@/server/auth"
 import { listRequestLogs } from "@/server/access-log"
 import { AppError } from "@/server/errors"
-
-function statusVariant(code: number) {
-  if (code >= 500) return "destructive" as const
-  if (code >= 400) return "outline" as const
-  if (code >= 300) return "secondary" as const
-  return "default" as const
-}
 
 function statusLabel(status: string) {
   switch (status) {
@@ -65,9 +57,9 @@ export async function ActivityList() {
         </p>
       ) : (
         <RecordFilters
-          listTag="ol"
           groupLabel="Action"
           placeholder="Person, action, or message"
+          columns={["Action", "Person", "When", "Where", "Note"]}
           items={rows.map((row) => {
             const person = row.user?.name || row.email || "Unknown person"
             const place = `${row.browser || "Unknown browser"} on ${row.os || "Unknown system"}`
@@ -80,21 +72,18 @@ export async function ActivityList() {
               group: row.action,
               status: statusLabel(row.status),
               content: (
-                <li className="rounded-xl border border-border bg-card p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-medium">{row.action}</p>
-                    <Badge variant={statusVariant(row.statusCode)}>{statusLabel(row.status)}</Badge>
-                  </div>
-                  <p className="mt-1 text-sm text-muted-foreground">
+                <tr className="border-b border-border/70 last:border-0">
+                  <td className="whitespace-nowrap px-3 py-3 font-medium">{row.action}</td>
+                  <td className="whitespace-nowrap px-3 py-3">
                     {person}
-                    {school ? ` · ${school}` : ""}
-                    {" · "}
+                    {school ? <span className="block text-xs text-muted-foreground">{school}</span> : null}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3">
                     <time dateTime={row.createdAt.toISOString()}>{when}</time>
-                    {row.durationMs > 0 ? ` · ${row.durationMs} ms` : ""}
-                  </p>
-                  <p className="mt-1 text-sm">{where}</p>
-                  {row.message ? <p className="mt-1 text-sm text-muted-foreground">{row.message}</p> : null}
-                </li>
+                  </td>
+                  <td className="px-3 py-3">{where}</td>
+                  <td className="px-3 py-3 text-muted-foreground">{row.message || statusLabel(row.status)}</td>
+                </tr>
               ),
             }
           })}

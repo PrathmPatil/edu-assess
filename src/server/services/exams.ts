@@ -1133,6 +1133,40 @@ export async function publishResults(
   }
 }
 
+export async function publishClassSubject(actor: Actor, classSectionId: string, subjectId: string) {
+  assertPermission(actor.role, "result.publish")
+  const organizationId = requireOrg(actor)
+  if (!classSectionId || !subjectId) {
+    throw new AppError("VALIDATION", "Choose a class and a subject before publishing.")
+  }
+  const exams = await getDb().exam.findMany({
+    where: { organizationId, classSectionId, subjectId, status: "CLOSED" },
+    orderBy: { title: "asc" },
+  })
+  if (exams.length === 0) {
+    throw new AppError(
+      "VALIDATION",
+      "No closed paper is waiting for this class and subject. Close a live paper, and confirm every submitted mark, before publishing.",
+    )
+  }
+  const released: string[] = []
+  const blocked: string[] = []
+  for (const exam of exams) {
+    try {
+      await publishResults(actor, exam.id, "Published for this class and subject.")
+      released.push(exam.title)
+    } catch (error) {
+      blocked.push(`${exam.title}: ${error instanceof AppError ? error.message : "Could not publish."}`)
+    }
+  }
+  if (released.length === 0) {
+    throw new AppError("VALIDATION", blocked.join(" "))
+  }
+  return blocked.length
+    ? `Published ${released.join(", ")}. Still waiting: ${blocked.join(" ")}`
+    : `Published ${released.join(", ")}.`
+}
+
 export async function listExams(actor: Actor) {
   const organizationId = requireOrg(actor)
   const allowed =

@@ -53,24 +53,29 @@ async function Family() {
           groupLabel="Child"
           statusLabel="Subject"
           placeholder="Paper, subject, or child"
+          columns={["Paper", "Child", "Subject", "Class", "Marks", "Released"]}
           items={board.results.map((result) => {
-            const detail = `${result.studentName} · ${result.subjectName} · ${result.classLabel}`
             const when = formatWhen(result.publishedAt)
             return {
               id: `${result.examId}-${result.studentId}`,
-              text: `${result.title} ${detail} ${when}`,
+              text: `${result.title} ${result.studentName} ${result.subjectName} ${result.classLabel} ${when}`,
               group: result.studentName,
               status: result.subjectName,
               content: (
-                <li className="rounded-xl border border-border bg-card p-4">
-                  <Link href={`/family/results/${result.examId}?student=${result.studentId}`} className="block">
-                    <p className="font-heading text-xl">{result.title}</p>
-                    <p className="text-sm text-muted-foreground">{detail}</p>
-                    <p className="mt-2 text-sm">
-                      {result.total} / {result.maximum} · {when}
-                    </p>
-                  </Link>
-                </li>
+                <tr className="border-b border-border/70 last:border-0">
+                  <td className="whitespace-nowrap px-3 py-3">
+                    <Link href={`/family/results/${result.examId}?student=${result.studentId}`} className="font-medium text-primary">
+                      {result.title}
+                    </Link>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3">{result.studentName}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{result.subjectName}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{result.classLabel}</td>
+                  <td className="whitespace-nowrap px-3 py-3">
+                    {result.total} / {result.maximum}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3">{when}</td>
+                </tr>
               ),
             }
           })}

@@ -35,7 +35,7 @@ async function List() {
         <RecordFilters
           groupLabel="Subject"
           placeholder="Practical or subject"
-          listClassName="space-y-2"
+          columns={["Practical", "Subject", "Status"]}
           items={tasks.map((task) => {
             const submission = task.submissions[0]
             const state = submission ? (submission.passed ? "Output matches" : "Output differs") : "Not submitted"
@@ -45,14 +45,15 @@ async function List() {
               group: task.subject.name,
               status: state,
               content: (
-                <li className="rounded-xl border border-border bg-card p-4">
-                  <Link href={`/learn/practicals/${task.id}`} className="font-medium">
-                    {task.title}
-                  </Link>
-                  <p className="text-sm text-muted-foreground">
-                    {task.subject.name} · {state.toLowerCase()}
-                  </p>
-                </li>
+                <tr className="border-b border-border/70 last:border-0">
+                  <td className="whitespace-nowrap px-3 py-3">
+                    <Link href={`/learn/practicals/${task.id}`} className="font-medium text-primary">
+                      {task.title}
+                    </Link>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3">{task.subject.name}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{state}</td>
+                </tr>
               ),
             }
           })}

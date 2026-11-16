@@ -47,7 +47,7 @@ async function TeachHome() {
           <RecordFilters
             groupLabel="Subject"
             placeholder="Class or subject"
-            listClassName="grid gap-2 sm:grid-cols-2"
+            columns={["Class", "Subject"]}
             items={offerings.map((row) => {
               const label = classLabel(row.classSubject.classSection.gradeLabel, row.classSubject.classSection.division)
               return {
@@ -55,10 +55,10 @@ async function TeachHome() {
                 text: `${label} ${row.classSubject.subject.name}`,
                 group: row.classSubject.subject.name,
                 content: (
-                  <li className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
-                    {label}
-                    <span className="block text-muted-foreground">{row.classSubject.subject.name}</span>
-                  </li>
+                  <tr className="border-b border-border/70 last:border-0">
+                    <td className="whitespace-nowrap px-3 py-3">{label}</td>
+                    <td className="whitespace-nowrap px-3 py-3">{row.classSubject.subject.name}</td>
+                  </tr>
                 ),
               }
             })}

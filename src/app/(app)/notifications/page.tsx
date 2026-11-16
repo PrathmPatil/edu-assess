@@ -45,29 +45,28 @@ async function Notifications() {
         <RecordFilters
           statusLabel="State"
           placeholder="Title or message"
-          listClassName="space-y-2"
+          columns={["Notice", "Message", "When", "State"]}
           items={rows.map((row) => ({
             id: row.id,
             text: `${row.title} ${row.body}`,
             status: row.readAt ? "Read" : "Unread",
             content: (
-              <li className="rounded-xl border border-border bg-card px-4 py-3">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <ActionForm action={openNotificationAction} className="min-w-0 flex-1">
+              <tr className="border-b border-border/70 last:border-0">
+                <td className="px-3 py-3 font-medium">
+                  <ActionForm action={openNotificationAction}>
                     <input type="hidden" name="id" value={row.id} />
-                    <button type="submit" className="block w-full text-left">
-                      <span className="flex items-center gap-2">
-                        {row.readAt ? null : <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden />}
-                        <span className="font-medium">{row.title}</span>
-                      </span>
-                      <span className="mt-1 block text-sm text-muted-foreground">{row.body}</span>
+                    <button type="submit" className="text-left text-primary">
+                      {row.readAt ? null : <span className="mr-2 inline-block size-2 rounded-full bg-primary" aria-hidden />}
+                      {row.title}
                     </button>
                   </ActionForm>
-                  <time className="text-xs text-muted-foreground" dateTime={row.createdAt.toISOString()}>
-                    {formatWhen(row.createdAt)}
-                  </time>
-                </div>
-              </li>
+                </td>
+                <td className="max-w-md px-3 py-3 text-muted-foreground">{row.body}</td>
+                <td className="whitespace-nowrap px-3 py-3">
+                  <time dateTime={row.createdAt.toISOString()}>{formatWhen(row.createdAt)}</time>
+                </td>
+                <td className="whitespace-nowrap px-3 py-3">{row.readAt ? "Read" : "Unread"}</td>
+              </tr>
             ),
           }))}
         />

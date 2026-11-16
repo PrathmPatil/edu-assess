@@ -61,21 +61,24 @@ async function Questions() {
         <RecordFilters
           groupLabel="Subject"
           placeholder="Question text or chapter"
-          listClassName="space-y-2"
+          columns={["Question", "Subject", "Chapter", "Type", "Marks", "Source"]}
           items={bank.map((item) => {
             const kind = questionTypeLabel(item.version.type)
             const stem = item.version.stem.length > 180 ? `${item.version.stem.slice(0, 180)}…` : item.version.stem
-            const meta = `${item.subjectName}${item.topicTitle ? ` · ${item.topicTitle}` : ""} · ${kind} · ${item.version.marks} ${item.version.marks === 1 ? "mark" : "marks"} · ${item.version.source === "generated" ? "Syllabus draft" : "Bank"}`
             return {
               id: item.questionId,
-              text: `${meta} ${item.version.stem}`,
+              text: `${item.subjectName} ${item.topicTitle ?? ""} ${kind} ${item.version.stem}`,
               group: item.subjectName,
               status: kind,
               content: (
-                <li className="rounded-xl border border-border bg-card px-4 py-3">
-                  <p className="text-xs text-muted-foreground">{meta}</p>
-                  <p className="mt-1 text-sm leading-6">{stem}</p>
-                </li>
+                <tr className="border-b border-border/70 last:border-0">
+                  <td className="max-w-md px-3 py-3">{stem}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{item.subjectName}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{item.topicTitle || "—"}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{kind}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{item.version.marks}</td>
+                  <td className="whitespace-nowrap px-3 py-3">{item.version.source === "generated" ? "Syllabus draft" : "Bank"}</td>
+                </tr>
               ),
             }
           })}
