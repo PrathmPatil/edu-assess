@@ -44,7 +44,7 @@ async function Questions() {
         <div>
           <h1 className="font-heading text-3xl">Question bank</h1>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-            Questions for the subjects you teach. A paper copies them, so later edits here do not rewrite a paper already generated.
+            Questions for the subjects you teach. Add several at once, including more than one program for Programming Language. A paper copies them, so later edits here do not rewrite a paper already generated.
           </p>
         </div>
         {canAuthor ? (

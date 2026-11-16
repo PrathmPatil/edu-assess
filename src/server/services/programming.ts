@@ -427,6 +427,26 @@ function catalogQuestion(topic: { chapter: string; title: string }) {
   )
 }
 
+async function teacherPrograms(organizationId: string, subjectId: string, topicIds: string[]) {
+  if (topicIds.length === 0) return []
+  const versions = await getDb().questionVersion.findMany({
+    where: {
+      organizationId,
+      type: "DESCRIPTIVE",
+      answerKey: { startsWith: "Function:" },
+      question: { organizationId, subjectId, topicId: { in: topicIds } },
+    },
+    include: { question: { select: { topicId: true } } },
+    orderBy: { createdAt: "asc" },
+  })
+  const latest = new Map<string, (typeof versions)[number]>()
+  for (const version of versions) {
+    const current = latest.get(version.questionId)
+    if (!current || version.version > current.version) latest.set(version.questionId, version)
+  }
+  return [...latest.values()].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+}
+
 async function versionsForQuestions(
   actor: Actor,
   organizationId: string,
@@ -501,16 +521,45 @@ export async function generateProgrammingDraft(
   const chosen: ProgrammingQuestion[] = []
   for (const topic of input.topics) {
     const question = catalogQuestion(topic)
-    if (!question) {
-      throw new AppError(
-        "VALIDATION",
-        "A programming paper uses the program chapters. It does not add objective questions.",
-      )
-    }
+    if (!question) continue
     if (!chosen.some((row) => row.chapter === question.chapter)) chosen.push(question)
   }
   chosen.sort((a, b) => Number(a.chapter) - Number(b.chapter))
-  const rows = await versionsForQuestions(actor, input.organizationId, input.subjectId, chosen)
+  const programs = await teacherPrograms(
+    input.organizationId,
+    input.subjectId,
+    input.topics.map((topic) => topic.id),
+  )
+  const covered = new Set<string>()
+  for (const topic of input.topics) {
+    if (catalogQuestion(topic)) covered.add(topic.id)
+  }
+  for (const program of programs) {
+    if (program.question.topicId) covered.add(program.question.topicId)
+  }
+  const missing = input.topics.filter((topic) => !covered.has(topic.id))
+  if (missing.length > 0) {
+    const names = missing.map((topic) => `${topic.chapter} · ${topic.title}`).join(", ")
+    throw new AppError(
+      "VALIDATION",
+      `Add a program for ${names}, or tick a practice chapter such as Even or odd.`,
+    )
+  }
+  const catalogRows = await versionsForQuestions(actor, input.organizationId, input.subjectId, chosen)
+  const rows = [
+    ...catalogRows.map((row) => ({
+      topicId: row.topicId,
+      versionId: row.version.id,
+      marks: row.version.marks,
+    })),
+    ...programs.flatMap((version) =>
+      version.question.topicId
+        ? [{ topicId: version.question.topicId, versionId: version.id, marks: version.marks }]
+        : [],
+    ),
+  ]
+  const totalMarks = rows.reduce((sum, row) => sum + row.marks, 0)
+  const topicIds = [...new Set([...input.topics.map((topic) => topic.id), ...rows.map((row) => row.topicId)])]
   const exam = await getDb().$transaction(async (tx) => {
     const created = await tx.exam.create({
       data: {
@@ -521,7 +570,7 @@ export async function generateProgrammingDraft(
         title: input.title,
         status: "DRAFT",
         durationMinutes: input.durationMinutes,
-        totalMarks: rows.length * PROGRAMMING_MARKS,
+        totalMarks,
         language: input.language,
         difficulty: input.difficulty,
         instructions: PAPER_INSTRUCTIONS,
@@ -530,18 +579,22 @@ export async function generateProgrammingDraft(
           kind: PROGRAMMING_KIND,
           engine: "the programming practice set",
           questionCount: rows.length,
-          topicIds: rows.map((row) => row.topicId),
+          topicIds,
         },
         createdById: actor.userId,
       },
     })
     await tx.examTopic.createMany({
-      data: rows.map((row) => ({ examId: created.id, topicId: row.topicId })),
+      data: topicIds.map((topicId) => ({ examId: created.id, topicId })),
     })
     const section = await tx.examSection.create({
       data: { examId: created.id, ...PROGRAM_SECTION, sortOrder: 0 },
     })
-    const copies = await copyVersions(tx, input.organizationId, rows.map((row) => row.version.id))
+    const copies = await copyVersions(
+      tx,
+      input.organizationId,
+      rows.map((row) => row.versionId),
+    )
     await tx.examQuestion.createMany({
       data: copies.map((version, index) => ({
         examId: created.id,

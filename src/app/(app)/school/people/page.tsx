@@ -12,7 +12,7 @@ export const metadata = { title: "People" }
 export default function PeoplePage({
   searchParams,
 }: {
-  searchParams: Promise<{ role?: string; status?: string; q?: string }>
+  searchParams: Promise<{ role?: string; status?: string; q?: string; imported?: string }>
 }) {
   return (
     <Suspense fallback={<p className="text-sm text-muted-foreground">Loading people…</p>}>
@@ -24,9 +24,10 @@ export default function PeoplePage({
 async function People({
   searchParams,
 }: {
-  searchParams: Promise<{ role?: string; status?: string; q?: string }>
+  searchParams: Promise<{ role?: string; status?: string; q?: string; imported?: string }>
 }) {
   const params = await searchParams
+  const imported = Number(params.imported)
   const actor = await requireActor(["SCHOOL_ADMIN", "PRINCIPAL", "ACADEMIC_COORDINATOR"])
   const [people, workspace] = await Promise.all([listPeople(actor), getWorkspace(actor)])
   return (
@@ -35,15 +36,30 @@ async function People({
         <div>
           <h1 className="font-heading text-3xl">People</h1>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-            A school admin adds a student here, into a class. That class is who receives a paper when the examination controller opens it. The status switch turns sign-in on or off. Delete removes the person from the school.
+            A school admin adds a student here, into a class, or uploads many students from the Excel sample. That class is who receives a paper when the examination controller opens it. The status switch turns sign-in on or off. Delete removes the person from the school.
           </p>
         </div>
         {workspace.canManagePeople ? (
-          <Button nativeButton={false} render={<Link href="/school/people/new" />} className="h-10 px-4">
-            Add person
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              nativeButton={false}
+              render={<Link href="/school/people/import" />}
+              variant="outline"
+              className="h-10 px-4"
+            >
+              Add students in Excel
+            </Button>
+            <Button nativeButton={false} render={<Link href="/school/people/new" />} className="h-10 px-4">
+              Add person
+            </Button>
+          </div>
         ) : null}
       </div>
+      {Number.isInteger(imported) && imported > 0 ? (
+        <p role="status" className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
+          Added {imported} {imported === 1 ? "student" : "students"}. They can sign in with the email and password from the sheet.
+        </p>
+      ) : null}
       <StudentPath audience="school" />
       {people.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border bg-card p-5 text-sm text-muted-foreground">

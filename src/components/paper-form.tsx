@@ -51,7 +51,7 @@ export function PaperForm({ offerings, topics }: { offerings: Offering[]; topics
           {programming ? (
             <>
               <input type="hidden" name="totalMarks" value="50" />
-              <p className="flex h-10 items-center text-sm text-muted-foreground">5 marks for each program</p>
+              <p className="flex h-10 items-center text-sm text-muted-foreground">Added up from the programs</p>
             </>
           ) : (
             <Input name="totalMarks" type="number" min={1} max={100} required defaultValue={20} className="h-10" />
@@ -72,7 +72,7 @@ export function PaperForm({ offerings, topics }: { offerings: Offering[]; topics
         <legend className="text-sm font-medium">Chapters on this paper</legend>
         <p className="text-xs text-muted-foreground">
           {programming
-            ? "Each ticked chapter is one program. This paper does not add objective questions."
+            ? "Each ticked chapter adds its practice program when that chapter is one of the ten beginner programs, and every program you saved for that chapter."
             : "The draft pulls matching questions from your bank. If the bank is short, it leaves a syllabus draft for you to rewrite."}
         </p>
         {visible.length === 0 ? (

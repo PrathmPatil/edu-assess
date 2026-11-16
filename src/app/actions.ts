@@ -5,6 +5,7 @@ import { redirect, unstable_rethrow } from "next/navigation"
 import { requireActor, login, logout, switchRole } from "@/server/auth"
 import { isRedirectError, recordAccess, statusForError } from "@/server/access-log"
 import { field, fields, runAction, type ActionState } from "@/server/action"
+import { AppError } from "@/server/errors"
 
 async function done(work: () => Promise<void>, notice: string): Promise<ActionState> {
   const result = await runAction(work)
@@ -23,6 +24,7 @@ import {
   createClassSection,
   createClassSubject,
   createPerson,
+  importStudents,
   createSubject,
   createTopic,
   activatePerson,
@@ -32,7 +34,8 @@ import {
   enrollStudent,
   updateSchoolSettings,
 } from "@/server/services/academic"
-import { createBankQuestion } from "@/server/services/questions"
+import { createBankQuestions, createProgrammingQuestions, parseCaseLines } from "@/server/services/questions"
+import { parseStudentSheet } from "@/server/student-sheet"
 import { saveAnswer, startAttempt, submitAttempt } from "@/server/services/attempts"
 import { reviewGrade } from "@/server/services/grading"
 import { redactStudentScripts } from "@/server/services/privacy"
@@ -271,28 +274,90 @@ export async function updateSettingsAction(_state: ActionState, formData: FormDa
   }, "Settings saved.")
 }
 
+function questionCount(formData: FormData) {
+  const count = Number(field(formData, "count"))
+  if (!Number.isInteger(count) || count < 1 || count > 20) {
+    throw new AppError("VALIDATION", "Add between 1 and 20 questions.")
+  }
+  return count
+}
+
+function caseLines(formData: FormData, key: string, label: string, index: number, total: number) {
+  try {
+    return parseCaseLines(field(formData, key), label)
+  } catch (error) {
+    if (error instanceof AppError && total > 1) {
+      throw new AppError(error.code, `Program ${index + 1}: ${error.message}`)
+    }
+    throw error
+  }
+}
+
+export async function importStudentsAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const actor = await requireActor()
+    const file = formData.get("file")
+    if (!(file instanceof File) || file.size === 0) {
+      throw new AppError("VALIDATION", "Choose the Excel file.")
+    }
+    if (file.size > 2_000_000) {
+      throw new AppError("VALIDATION", "That file is larger than 2 MB.")
+    }
+    const name = file.name.toLowerCase()
+    if (!name.endsWith(".xlsx") && !name.endsWith(".csv")) {
+      throw new AppError("VALIDATION", "Upload the sample as .xlsx or .csv.")
+    }
+    const rows = await parseStudentSheet(Buffer.from(await file.arrayBuffer()))
+    const result = await importStudents(actor, rows)
+    redirect(`/school/people?imported=${result.count}`)
+  })
+}
+
 export async function createQuestionAction(_state: ActionState, formData: FormData): Promise<ActionState> {
   return runAction(async () => {
     const actor = await requireActor()
-    const type = field(formData, "type") as "MCQ" | "SHORT" | "DESCRIPTIVE"
-    const options =
-      type === "MCQ"
-        ? [0, 1, 2, 3].map((index) => ({
-            text: field(formData, `option${index}`),
-            isCorrect: field(formData, "correct") === String(index),
-          }))
-        : []
-    await createBankQuestion(actor, {
-      subjectId: field(formData, "subjectId"),
-      topicId: field(formData, "topicId") || undefined,
-      type,
-      difficulty: field(formData, "difficulty") as "easy",
-      stem: field(formData, "stem"),
-      marks: Number(field(formData, "marks")),
-      answerKey: field(formData, "answerKey"),
-      explanation: field(formData, "explanation"),
-      options,
-    })
+    const count = questionCount(formData)
+    if (field(formData, "kind") === "program") {
+      const programs = []
+      for (let index = 0; index < count; index += 1) {
+        programs.push({
+          subjectId: field(formData, "subjectId"),
+          topicId: field(formData, `q${index}_topicId`),
+          title: field(formData, `q${index}_title`),
+          prompt: field(formData, `q${index}_prompt`),
+          functionName: field(formData, `q${index}_function`),
+          marks: Number(field(formData, `q${index}_marks`)),
+          samples: caseLines(formData, `q${index}_samples`, "Sample cases", index, count),
+          hidden: caseLines(formData, `q${index}_hidden`, "Hidden cases", index, count),
+          sample: field(formData, `q${index}_sample`),
+        })
+      }
+      await createProgrammingQuestions(actor, programs)
+      redirect("/teach/questions")
+    }
+    const inputs = []
+    for (let index = 0; index < count; index += 1) {
+      const type = field(formData, `q${index}_type`) as "MCQ" | "SHORT" | "DESCRIPTIVE"
+      const options =
+        type === "MCQ"
+          ? [0, 1, 2, 3].map((option) => ({
+              text: field(formData, `q${index}_option${option}`),
+              isCorrect: field(formData, `q${index}_correct`) === String(option),
+            }))
+          : []
+      inputs.push({
+        subjectId: field(formData, "subjectId"),
+        topicId: field(formData, `q${index}_topicId`) || undefined,
+        type,
+        difficulty: field(formData, "difficulty") as "easy",
+        stem: field(formData, `q${index}_stem`),
+        marks: Number(field(formData, `q${index}_marks`)),
+        answerKey: field(formData, `q${index}_answerKey`),
+        explanation: field(formData, `q${index}_explanation`),
+        options,
+      })
+    }
+    await createBankQuestions(actor, inputs)
     redirect("/teach/questions")
   })
 }

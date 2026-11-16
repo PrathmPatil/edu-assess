@@ -23,7 +23,7 @@ Times shown in the product are in Asia/Kolkata.
 
 A class receives a paper only when the controller opens or schedules it. A draft, or a paper still waiting for approval, is not shown to students, including if someone has the address.
 
-The class is decided when the student is added. A school admin adds the student under People, into one class, with a roll number. Opening a paper creates a sitting for every student in that class at that moment.
+The class is decided when the student is added. A school admin adds the student under People, into one class, with a roll number, or uploads many students from the Excel sample. Opening a paper creates a sitting for every student in that class at that moment.
 
 A suggestion is never the official mark. Objective answers that match the key can be confirmed automatically. Written answers can receive a suggestion, and a person confirms the mark before results are published.
 
@@ -46,7 +46,7 @@ Each of those steps writes a notice only for the people it concerns. A person se
 
 Only a school admin can add, update, activate, deactivate, or delete a person.
 
-- **Add.** Name, email, and a password the admin shares directly. A student also needs a class and a roll number. That creates the sign-in and the place in the class together. A parent is linked to one student.
+- **Add.** Name, email, and a password the admin shares directly. A student also needs a class and a roll number. That creates the sign-in and the place in the class together. Add students in Excel uses the same fields for many students at once. A parent is linked to one student.
 - **Update.** Name, email, and an optional new password. For a student, also the class and roll number. One class per student in a year. A roll number cannot be reused in the same class.
 - **Status.** One switch on the People table. On means the person can sign in. Off means they cannot. Exam records stay. The signed-in admin cannot turn off their own account, and a school must keep at least one active school admin.
 - **Delete.** The last column removes the person from the school. This cannot be undone. Papers they created stay and are kept under the admin who deleted them. That person’s own sittings are removed with them. The signed-in admin cannot delete their own account.

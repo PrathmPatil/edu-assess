@@ -30,10 +30,13 @@ async function NewQuestion() {
       <div>
         <BackLink href="/teach/questions">Back to the bank</BackLink>
         <h1 className="mt-2 font-heading text-3xl">New question</h1>
+        <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+          Save one question, or add several before you save. For Programming Language, each card is a program with sample cases.
+        </p>
       </div>
       {roleHas(actor.role, "question.create") && subjects.length > 0 ? (
         <QuestionForm
-          subjects={subjects.map((subject) => ({ id: subject.id, name: subject.name }))}
+          subjects={subjects.map((subject) => ({ id: subject.id, name: subject.name, code: subject.code }))}
           topics={topics.map((topic) => ({
             id: topic.id,
             subjectId: topic.subjectId,

@@ -15,6 +15,12 @@ import {
 } from "@/server/errors"
 import { hashPassword } from "@/server/passwords"
 import { assertPermission, type Permission } from "@/server/permissions"
+import {
+  buildStudentWorkbook,
+  matchClass,
+  type ClassChoice,
+  type StudentSheetRow,
+} from "@/server/student-sheet"
 
 const ASSIGNABLE: Role[] = [
   "SCHOOL_ADMIN",
@@ -538,6 +544,188 @@ export async function createPerson(
   } catch (error) {
     rethrowKnown(error, "Could not add that person. Check the roll number.")
   }
+}
+
+const studentRowSchema = personSchema.pick({ name: true, email: true, password: true }).extend({
+  rollNumber: z.string().trim().min(1, "Enter a roll number.").max(20, "Use at most 20 characters."),
+})
+
+function classChoices(
+  classes: { id: string; gradeLabel: string; division: string; academicYear: { name: string } }[],
+): ClassChoice[] {
+  return classes.map((item) => ({
+    id: item.id,
+    gradeLabel: item.gradeLabel,
+    division: item.division,
+    yearName: item.academicYear.name,
+  }))
+}
+
+function importProblems(problems: string[]): never {
+  const shown = problems.slice(0, 8)
+  const extra = problems.length - shown.length
+  const tail = extra > 0 ? ` ${extra} more ${extra === 1 ? "row needs" : "rows need"} a change.` : ""
+  throw new AppError("VALIDATION", `${shown.join(" ")}${tail}`)
+}
+
+export async function studentTemplate(actor: Actor) {
+  assertPermission(actor.role, "user.invite")
+  const organizationId = (await liveOrganization(actor)).id
+  const classes = await getDb().classSection.findMany({
+    where: { organizationId },
+    include: { academicYear: true },
+    orderBy: [{ gradeLabel: "asc" }, { division: "asc" }],
+  })
+  const body = await buildStudentWorkbook(classChoices(classes))
+  return { filename: "students-sample.xlsx", body }
+}
+
+export async function importStudents(actor: Actor, rows: StudentSheetRow[]) {
+  assertPermission(actor.role, "user.invite")
+  const organizationId = (await liveOrganization(actor)).id
+  if (rows.length === 0) {
+    throw new AppError("VALIDATION", "The sheet has no students. Add a row under the headings.")
+  }
+  if (rows.length > 300) {
+    throw new AppError("VALIDATION", "Upload at most 300 students at a time.")
+  }
+  const classes = await getDb().classSection.findMany({
+    where: { organizationId },
+    include: { academicYear: true },
+  })
+  const choices = classChoices(classes)
+  const byId = new Map(classes.map((item) => [item.id, item]))
+  const problems: string[] = []
+  const emailSeen = new Map<string, number>()
+  const rollSeen = new Map<string, number>()
+  const ready: {
+    name: string
+    email: string
+    password: string
+    rollNumber: string
+    classSectionId: string
+    academicYearId: string
+  }[] = []
+
+  for (const row of rows) {
+    const issues: string[] = []
+    const parsed = studentRowSchema.safeParse({
+      name: row.name,
+      email: row.email,
+      password: row.password,
+      rollNumber: row.rollNumber,
+    })
+    if (!parsed.success) {
+      issues.push(
+        labeledFieldErrors(zodFieldErrors(parsed.error), {
+          name: "Name",
+          email: "Email",
+          password: "Password",
+          rollNumber: "Roll number",
+        }),
+      )
+    }
+    const matched = matchClass(row.classLabel, choices)
+    if ("error" in matched) issues.push(matched.error)
+    if (parsed.success && "match" in matched) {
+      const email = parsed.data.email.toLowerCase()
+      const rollNumber = parsed.data.rollNumber.trim()
+      const previousEmail = emailSeen.get(email)
+      if (previousEmail) issues.push(`Email is the same as row ${previousEmail}.`)
+      else emailSeen.set(email, row.row)
+      const rollKey = `${matched.match.id}|${rollNumber}`
+      const previousRoll = rollSeen.get(rollKey)
+      if (previousRoll) {
+        issues.push(`Roll number ${rollNumber} is already used for this class on row ${previousRoll}.`)
+      } else {
+        rollSeen.set(rollKey, row.row)
+      }
+      if (issues.length === 0) {
+        const section = byId.get(matched.match.id)
+        if (section) {
+          ready.push({
+            name: parsed.data.name,
+            email,
+            password: parsed.data.password,
+            rollNumber,
+            classSectionId: section.id,
+            academicYearId: section.academicYearId,
+          })
+        }
+      }
+    }
+    if (issues.length > 0) problems.push(`Row ${row.row}: ${issues.join(" ")}`)
+  }
+  if (problems.length > 0) importProblems(problems)
+
+  const existingUsers = await getDb().user.findMany({
+    where: { email: { in: ready.map((row) => row.email) } },
+    select: { email: true },
+  })
+  const takenEmails = new Set(existingUsers.map((user) => user.email))
+  const existingRolls = await getDb().enrollment.findMany({
+    where: {
+      organizationId,
+      OR: ready.map((row) => ({ classSectionId: row.classSectionId, rollNumber: row.rollNumber })),
+    },
+    select: { classSectionId: true, rollNumber: true },
+  })
+  const takenRolls = new Set(existingRolls.map((seat) => `${seat.classSectionId}|${seat.rollNumber}`))
+  for (const row of rows) {
+    const email = row.email.trim().toLowerCase()
+    const readyRow = ready.find((item) => item.email === email)
+    if (!readyRow) continue
+    const issues: string[] = []
+    if (takenEmails.has(email)) issues.push("That email already belongs to an account.")
+    if (takenRolls.has(`${readyRow.classSectionId}|${readyRow.rollNumber}`)) {
+      issues.push(`Roll number ${readyRow.rollNumber} is already in that class.`)
+    }
+    if (issues.length > 0) problems.push(`Row ${row.row}: ${issues.join(" ")}`)
+  }
+  if (problems.length > 0) importProblems(problems)
+
+  const hashes: string[] = []
+  for (const row of ready) hashes.push(await hashPassword(row.password))
+  try {
+    await getDb().$transaction(
+      async (tx) => {
+        for (const [index, row] of ready.entries()) {
+          const user = await tx.user.create({
+            data: {
+              name: row.name,
+              email: row.email,
+              passwordHash: hashes[index]!,
+              status: "ACTIVE",
+            },
+          })
+          await tx.roleAssignment.create({
+            data: { userId: user.id, organizationId, role: "STUDENT" },
+          })
+          await tx.enrollment.create({
+            data: {
+              organizationId,
+              academicYearId: row.academicYearId,
+              classSectionId: row.classSectionId,
+              studentId: user.id,
+              rollNumber: row.rollNumber,
+            },
+          })
+        }
+        await writeAudit(tx, {
+          organizationId,
+          actorId: actor.userId,
+          action: "students.import",
+          targetType: "organization",
+          targetId: organizationId,
+          metadata: { count: ready.length },
+        })
+      },
+      { timeout: 30_000 },
+    )
+  } catch (error) {
+    rethrowKnown(error, "A row in that file conflicts with a student added at the same time. Check the sheet and upload again.")
+  }
+  return { count: ready.length }
 }
 
 const updatePersonSchema = z.object({
