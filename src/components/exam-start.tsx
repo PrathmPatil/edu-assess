@@ -113,7 +113,7 @@ export function ExamStart({
         <h2 className="font-medium">Sitting access</h2>
         {notes.length === 0 ? (
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            The examiner left copy and paste, the camera, the microphone, and tab changes open.
+            The examiner left copy and paste, the camera, the microphone, tab changes, and screen share open.
           </p>
         ) : (
           <ul className="mt-2 space-y-2">

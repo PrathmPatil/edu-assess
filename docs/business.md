@@ -32,7 +32,7 @@ A suggestion is never the official mark. Objective answers that match the key ca
 1. The teacher generates a draft from the school’s question bank and checks marks, options, and the answer key.
 2. The teacher submits it. The examination controller is notified.
 3. The controller approves it. The question versions freeze. The teacher is notified. The controller can also send it back to the teacher.
-4. The controller opens it now, or sets a date and time. The teacher and the students in that class are notified. If the open time is still in the future, students see it as not yet open.
+4. The controller opens it now, or sets a date and time, and chooses the sitting checks: copy and paste, camera, microphone, a tab note, and whole-screen share. The teacher and the students in that class are notified. If the open time is still in the future, students see it as not yet open. Whole-screen share pauses the paper when the student leaves the tab, and the controller watches every live preview on that exam.
 5. Students sign in and sit the paper. Answers save on the server. The clock is on the server.
 6. The controller closes the paper. Anyone still writing is submitted.
 7. On Marking, the controller filters one class and one subject, then publishes every closed paper in that pair. A paper stays closed while a submitted script still has an unconfirmed suggestion. Each row opens that student’s script. Publishing writes a notification. Students and linked parents see only their own marks. The teacher and the school office are pointed at the class sheet. Lists of papers, people, activity, and the question bank are tables with search, filters, and ten rows per page.

@@ -24,8 +24,13 @@ const OPTIONS: { key: keyof SittingRules; title: string; detail: string }[] = [
   },
   {
     key: "restrictTabChange",
-    title: "Restrict leaving the tab",
-    detail: "Leaving this tab is shown on the invigilator desk.",
+    title: "Note when a student leaves the tab",
+    detail: "A note appears on the sitting desk. This does not pause the paper.",
+  },
+  {
+    key: "requireScreenShare",
+    title: "Require the entire screen",
+    detail: "Students share the whole screen. You can watch every preview on the live exam. Leaving the tab pauses the paper until they return.",
   },
 ]
 

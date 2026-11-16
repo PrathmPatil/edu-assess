@@ -112,6 +112,7 @@ model Organization {
   programmingDrafts  ProgrammingDraft[]
   sittingSignals     SittingSignal[]
   examRecordings     ExamRecording[]
+  examPreviews       ExamPreview[]
   classProjects      ClassProject[]
   notifications      Notification[]
 }
@@ -450,6 +451,7 @@ model Exam {
   requireCamera      Boolean   @default(false)
   requireMicrophone  Boolean   @default(false)
   restrictTabChange  Boolean   @default(false)
+  requireScreenShare Boolean   @default(false)
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
   sections        ExamSection[]
@@ -459,6 +461,7 @@ model Exam {
   programmingDrafts ProgrammingDraft[]
   sittingSignals  SittingSignal[]
   examRecordings  ExamRecording[]
+  examPreviews    ExamPreview[]
 
   @@index([organizationId, status])
 }
@@ -541,6 +544,7 @@ model ExamAttempt {
   grades         GradeEntry[]
   sittingSignals SittingSignal[]
   recording      ExamRecording?
+  previews       ExamPreview[]
 
   @@unique([examId, studentId])
   @@index([organizationId, studentId])
@@ -558,6 +562,23 @@ model ExamRecording {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
+  @@index([organizationId, examId])
+}
+
+model ExamPreview {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  examId         String       @db.Uuid
+  exam           Exam         @relation(fields: [examId], references: [id], onDelete: Cascade)
+  attemptId      String       @db.Uuid
+  attempt        ExamAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  kind           String
+  bytes          Int          @default(0)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([attemptId, kind])
   @@index([organizationId, examId])
 }
 

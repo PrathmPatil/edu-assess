@@ -3,6 +3,7 @@ export type SittingRules = {
   requireCamera: boolean
   requireMicrophone: boolean
   restrictTabChange: boolean
+  requireScreenShare: boolean
 }
 
 export const OPEN_SITTING: SittingRules = {
@@ -10,6 +11,7 @@ export const OPEN_SITTING: SittingRules = {
   requireCamera: false,
   requireMicrophone: false,
   restrictTabChange: false,
+  requireScreenShare: false,
 }
 
 export const SITTING_KINDS = [
@@ -20,6 +22,10 @@ export const SITTING_KINDS = [
   "CAMERA_OFF",
   "MICROPHONE_ON",
   "MICROPHONE_OFF",
+  "SCREEN_ON",
+  "SCREEN_OFF",
+  "SCREEN_WINDOW",
+  "SCREEN_AWAY",
 ] as const
 
 export type SittingKind = (typeof SITTING_KINDS)[number]
@@ -34,6 +40,7 @@ export function sittingFromRecord(row: SittingRules): SittingRules {
     requireCamera: row.requireCamera,
     requireMicrophone: row.requireMicrophone,
     restrictTabChange: row.restrictTabChange,
+    requireScreenShare: row.requireScreenShare,
   }
 }
 
@@ -63,6 +70,12 @@ export function sittingNotes(rules: SittingRules): { title: string; detail: stri
     notes.push({
       title: "Stay on this tab",
       detail: "Leaving the tab is shown to the invigilator.",
+    })
+  }
+  if (rules.requireScreenShare) {
+    notes.push({
+      title: "Share the entire screen",
+      detail: "Share the whole screen, not a window or a browser tab. The examiner watches that preview. Leaving this tab pauses the paper until you come back.",
     })
   }
   return notes
@@ -98,6 +111,14 @@ export function signalNotes(rules: SittingRules, kinds: string[]): string[] {
       lastMic === "MICROPHONE_OFF" ? "Microphone off" : lastMic === "MICROPHONE_ON" ? "Microphone on" : "Microphone not seen",
     )
   }
+  if (rules.requireScreenShare) {
+    const lastScreen = [...kinds].reverse().find((kind) => kind === "SCREEN_ON" || kind === "SCREEN_OFF") ?? ""
+    notes.push(lastScreen === "SCREEN_OFF" ? "Screen share stopped" : lastScreen === "SCREEN_ON" ? "Screen shared" : "Screen not shared")
+    const windows = counts.get("SCREEN_WINDOW") ?? 0
+    if (windows > 0) notes.push(windows === 1 ? "Shared a window instead of the screen" : `Shared a window ${windows} times`)
+    const away = counts.get("SCREEN_AWAY") ?? 0
+    if (away > 0) notes.push(away === 1 ? "Left the tab once" : `Left the tab ${away} times`)
+  }
   return notes
 }
 
@@ -109,5 +130,8 @@ export function ruleForKind(kind: SittingKind): keyof SittingRules {
   if (kind === "TAB_LEFT") return "restrictTabChange"
   if (kind === "COPY_BLOCKED" || kind === "PASTE_BLOCKED") return "restrictCopyPaste"
   if (kind === "CAMERA_ON" || kind === "CAMERA_OFF") return "requireCamera"
+  if (kind === "SCREEN_ON" || kind === "SCREEN_OFF" || kind === "SCREEN_WINDOW" || kind === "SCREEN_AWAY") {
+    return "requireScreenShare"
+  }
   return "requireMicrophone"
 }

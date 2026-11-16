@@ -24,6 +24,7 @@
 .DS_Store
 /uploads
 /data/recordings
+/data/previews
 *.pem
 
 # debug

@@ -18,6 +18,7 @@ export function rulesFromBody(body: Record<string, unknown>): SittingRules {
     requireCamera: isChecked(body.requireCamera),
     requireMicrophone: isChecked(body.requireMicrophone),
     restrictTabChange: isChecked(body.restrictTabChange),
+    requireScreenShare: isChecked(body.requireScreenShare),
   }
 }
 

@@ -20,6 +20,7 @@ import { listLiveSittings } from "@/server/services/invigilation"
 import { activateSchool, createSchool } from "@/server/services/platform"
 import { createBankQuestion } from "@/server/services/questions"
 import { appendExamRecording, openExamRecording } from "@/server/services/recording"
+import { openExamPreview, saveExamPreview } from "@/server/services/preview"
 import { recordSittingSignal } from "@/server/services/sitting"
 
 async function platformActor(): Promise<Actor> {
@@ -69,6 +70,7 @@ describe("sitting access", () => {
           requireCamera: true,
           requireMicrophone: false,
           restrictTabChange: true,
+          requireScreenShare: false,
         },
         ["TAB_LEFT", "TAB_LEFT", "CAMERA_ON", "COPY_BLOCKED", "CAMERA_OFF"],
       ),
@@ -194,6 +196,7 @@ describe("sitting access", () => {
       requireCamera: true,
       requireMicrophone: true,
       restrictTabChange: true,
+      requireScreenShare: true,
     })
     expect(scheduled.opened).toBe(false)
     const scheduledExam = await getDb().exam.findUniqueOrThrow({ where: { id: paper.examId } })
@@ -205,6 +208,7 @@ describe("sitting access", () => {
       requireCamera: false,
       requireMicrophone: false,
       restrictTabChange: true,
+      requireScreenShare: true,
     })
     const player = await getPlayer(student, paper.examId)
     expect(player.sitting).toEqual({
@@ -212,6 +216,7 @@ describe("sitting access", () => {
       requireCamera: false,
       requireMicrophone: false,
       restrictTabChange: true,
+      requireScreenShare: true,
     })
     await expect(recordSittingSignal(student, paper.examId, "TAB_LEFT")).rejects.toMatchObject({
       code: "VALIDATION",
@@ -223,6 +228,15 @@ describe("sitting access", () => {
     })
     expect(await recordSittingSignal(student, paper.examId, "TAB_LEFT")).toEqual({ recorded: true })
     expect(await recordSittingSignal(student, paper.examId, "COPY_BLOCKED")).toEqual({ recorded: true })
+    expect(await recordSittingSignal(student, paper.examId, "SCREEN_ON")).toEqual({ recorded: true })
+    const frame = Buffer.from([0xff, 0xd8, 0xff, 0xd9])
+    await expect(saveExamPreview(classmate, paper.examId, "screen", frame)).rejects.toMatchObject({
+      code: "VALIDATION",
+    })
+    expect(await saveExamPreview(student, paper.examId, "screen", frame)).toEqual({ stored: true })
+    await expect(saveExamPreview(student, paper.examId, "camera", frame)).rejects.toMatchObject({
+      code: "VALIDATION",
+    })
     await expect(recordSittingSignal(classmate, paper.examId, "TAB_LEFT")).rejects.toMatchObject({
       code: "VALIDATION",
     })
@@ -230,7 +244,7 @@ describe("sitting access", () => {
     const sittings = await listLiveSittings(invigilator)
     const row = sittings.find((exam) => exam.id === paper.examId)
     const seated = row?.students.find((person) => person.name === "Student")
-    expect(seated?.notes).toEqual(["Left the tab once", "Copy blocked once"])
+    expect(seated?.notes).toEqual(["Left the tab once", "Copy blocked once", "Screen shared"])
     expect(row?.rules.requireCamera).toBe(false)
 
     const started = await getDb().examAttempt.findFirstOrThrow({
@@ -253,7 +267,11 @@ describe("sitting access", () => {
     const opened = await openExamRecording(controller, started.id)
     expect(await readFile(opened.file)).toEqual(Buffer.from("webm-chunk"))
     await expect(openExamRecording(student, started.id)).rejects.toMatchObject({ code: "FORBIDDEN" })
+    const preview = await openExamPreview(controller, started.id, "screen")
+    expect(await readFile(preview.file)).toEqual(frame)
+    await expect(openExamPreview(student, started.id, "screen")).rejects.toMatchObject({ code: "FORBIDDEN" })
     await rm(opened.file, { force: true })
+    await rm(preview.file, { force: true })
 
     await submitAttempt(student, started.id)
     await expect(appendExamRecording(student, paper.examId, Buffer.from("late"))).rejects.toMatchObject({

@@ -12,6 +12,7 @@ import { ActionForm, Field, SubmitButton } from "@/components/forms"
 import { PaperSheet } from "@/components/paper-sheet"
 import { ResultRelease } from "@/components/result-release"
 import { SittingOpenPanel } from "@/components/sitting-open-panel"
+import { StudentPreviews } from "@/components/student-previews"
 import { Textarea } from "@/components/ui/textarea"
 import { formatWhen } from "@/lib/format"
 import { sittingFromRecord, sittingNotes, type SittingRules } from "@/lib/sitting"
@@ -19,6 +20,7 @@ import { orNotFound } from "@/lib/load"
 import { ATTEMPT_STATUS_LABEL } from "@/lib/labels"
 import { requireActor } from "@/server/auth"
 import { getExamAuthoring, listExams, listRoster } from "@/server/services/exams"
+import { listLiveSittings } from "@/server/services/invigilation"
 
 export const metadata = { title: "Exam" }
 
@@ -33,11 +35,13 @@ export default function ControlExamPage({ params }: { params: Promise<{ id: stri
 async function ControlExam({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const actor = await requireActor(["EXAM_CONTROLLER"])
-  const [exam, exams, roster] = await Promise.all([
+  const [exam, exams, roster, live] = await Promise.all([
     orNotFound(() => getExamAuthoring(actor, id)),
     listExams(actor),
     orNotFound(() => listRoster(actor, id)),
+    listLiveSittings(actor),
   ])
+  const sittingLive = live.find((item) => item.id === exam.id) ?? null
   const summary = exams.find((item) => item.id === exam.id)
   return (
     <div className="space-y-6">
@@ -49,6 +53,7 @@ async function ControlExam({ params }: { params: Promise<{ id: string }> }) {
           summary={summary}
           roster={roster}
           sitting={sittingFromRecord(exam)}
+          previews={sittingLive}
           release={exam.status === "PUBLISHED" ? <ResultRelease actor={actor} examId={exam.id} /> : null}
         />
         {exam.status === "DRAFT" || exam.status === "IN_REVIEW" || exam.status === "APPROVED" ? (
@@ -71,6 +76,7 @@ function ExamActions({
   summary,
   roster,
   sitting,
+  previews,
   release,
 }: {
   status: string
@@ -78,6 +84,10 @@ function ExamActions({
   summary?: { assigned: number; submitted: number; scheduledOpenAt?: Date | null; scheduledCloseAt?: Date | null }
   roster: { attemptId: string; studentName: string; status: string; reopenCount: number }[]
   sitting: SittingRules
+  previews?: {
+    rules: SittingRules
+    students: { attemptId: string; name: string; status: string; notes: string[] }[]
+  } | null
   release?: ReactNode
 }) {
   const notes = sittingNotes(sitting)
@@ -117,7 +127,7 @@ function ExamActions({
           <h3 className="font-medium">Sitting access</h3>
           {notes.length === 0 ? (
             <p className="mt-1 text-sm text-muted-foreground">
-              Copy and paste, the camera, the microphone, and tab changes were left open.
+              Copy and paste, the camera, the microphone, tab changes, and screen share were left open.
             </p>
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
@@ -129,6 +139,13 @@ function ExamActions({
             </ul>
           )}
         </div>
+      ) : null}
+      {status === "LIVE" && previews ? (
+        <StudentPreviews
+          requireScreen={previews.rules.requireScreenShare}
+          requireCamera={previews.rules.requireCamera}
+          students={previews.students}
+        />
       ) : null}
       {status === "LIVE" ? (
         <div className="space-y-2">

@@ -33,7 +33,7 @@ export function ProgrammingDeskView({
           {audience === "teach"
             ? "A school admin stores this set. After you are assigned, open the draft and send it for review."
             : audience === "control"
-              ? "These stay drafts until a teacher sends them for review. Approval freezes the questions. When you open the paper, you choose copy and paste, camera, microphone, and tab checks."
+              ? "These stay drafts until a teacher sends them for review. Approval freezes the questions. When you open the paper, you choose copy and paste, camera, microphone, a tab note, and whole-screen share."
               : "Setting the paper stores these questions for both classes. The sample under each question is the answer key. The server does not run Python."}
         </p>
       </div>

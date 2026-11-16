@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Suspense } from "react"
 import { RecordFilters } from "@/components/record-filters"
+import { StudentPreviews } from "@/components/student-previews"
 import { requireActor } from "@/server/auth"
 import { listLiveSittings } from "@/server/services/invigilation"
 import { formatWhen } from "@/lib/format"
@@ -25,7 +26,7 @@ async function Sitting() {
       <div>
         <h1 className="font-heading text-3xl">Sitting</h1>
         <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-          Who has started, who has submitted, and the sitting checks the examiner turned on. Question papers and answer keys are not on this desk.
+          Who has started, who has submitted, and the live screen or camera preview when the examiner required one. Question papers and answer keys are not on this desk.
         </p>
       </div>
       {exams.length === 0 ? (
@@ -38,7 +39,7 @@ async function Sitting() {
           placeholder="Paper, class, or student"
           items={exams.map((exam) => {
             const checks = sittingNotes(exam.rules).length === 0
-              ? "Copy and paste, the camera, the microphone, and tab changes are open."
+              ? "Copy and paste, the camera, the microphone, tab changes, and screen share are open."
               : sittingNotes(exam.rules).map((note) => note.title).join(" · ")
             const names = exam.students.map((student) => student.name).join(" ")
             return {
@@ -54,6 +55,13 @@ async function Sitting() {
                       {exam.scheduledCloseAt ? ` · closes ${formatWhen(exam.scheduledCloseAt)}` : ""}
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">{checks}</p>
+                    <div className="mt-3">
+                      <StudentPreviews
+                        requireScreen={exam.rules.requireScreenShare}
+                        requireCamera={exam.rules.requireCamera}
+                        students={exam.students}
+                      />
+                    </div>
                     <div className="mt-3">
                       <RecordFilters
                         placeholder="Student name"
