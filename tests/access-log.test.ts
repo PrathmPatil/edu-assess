@@ -122,6 +122,13 @@ describe("request activity log", () => {
       password: SECRET,
     })
     const teacher = await actorByEmail("teacher.a@test.dev")
+    await createPerson(adminA, {
+      name: "Controller A",
+      email: "controller.a@test.dev",
+      role: "EXAM_CONTROLLER",
+      password: SECRET,
+    })
+    const controller = await actorByEmail("controller.a@test.dev")
     const chrome = {
       ipAddress: "203.0.113.10",
       userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/120.0.0.0 Safari/537.36",
@@ -219,5 +226,6 @@ describe("request activity log", () => {
     const schoolBRows = await listRequestLogs(adminB)
     expect(schoolBRows.map((row) => row.action)).toEqual(["openExam"])
     await expect(listRequestLogs(teacher)).rejects.toMatchObject({ code: "FORBIDDEN" })
+    await expect(listRequestLogs(controller)).rejects.toMatchObject({ code: "FORBIDDEN" })
   })
 })
