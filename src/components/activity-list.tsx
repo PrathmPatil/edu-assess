@@ -61,7 +61,7 @@ export async function ActivityList() {
       </p>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No API calls recorded yet. Sign-in, paper actions, and answer saves appear here with a status code.
+          No calls recorded yet. Sign-in, paper actions, and answer saves appear here.
         </p>
       ) : (
         <RecordFilters
@@ -83,9 +83,7 @@ export async function ActivityList() {
                 <li className="rounded-xl border border-border bg-card p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-medium">{row.action}</p>
-                    <Badge variant={statusVariant(row.statusCode)}>
-                      {row.statusCode} {statusLabel(row.status)}
-                    </Badge>
+                    <Badge variant={statusVariant(row.statusCode)}>{statusLabel(row.status)}</Badge>
                   </div>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {person}

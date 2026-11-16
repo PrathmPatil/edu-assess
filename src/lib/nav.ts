@@ -53,6 +53,7 @@ function workspaceLinks(
         { href: "/control/programming", label: "Programming" },
         { href: "/control/grading", label: "Marking" },
         { href: "/control/audit", label: "Audit" },
+        { href: "/control/activity", label: "Activity" },
       ]
     case "TEACHER":
       return [

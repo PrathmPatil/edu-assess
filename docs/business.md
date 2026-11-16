@@ -57,7 +57,7 @@ The People list can be searched and filtered by role and by Active or Deactivate
 
 - Two schools cannot open each other’s papers, people, or notices.
 - Passwords are not emailed and are not written into the activity log. The admin sets a password of at least 8 characters, with a letter and a number, and shares it.
-- Activity records each sign-in and API call with the browser, system, device, and address captured at sign-in. That technical log is for the school office and the platform. The examination controller does not see it.
+- Activity records each sign-in and API call with the browser, system, device, and address captured at sign-in. The list does not show HTTP status codes.
 - The school chooses how long answer text is kept. After that window, the answer text is cleared. Official marks stay.
 - Viva and practicals are optional and are off until the school turns them on.
 - Programming practice is a coding paper: the student sees the title first, then the question. Python and JavaScript run in the browser. Other languages are saved for the teacher. The server does not run student code.

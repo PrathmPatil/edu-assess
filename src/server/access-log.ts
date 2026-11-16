@@ -178,9 +178,6 @@ export async function recordAccess(entry: AccessEntry, hint?: ClientSystem | Acc
 }
 
 export async function listRequestLogs(actor: Actor) {
-  if (actor.role !== "SUPERADMIN" && actor.role !== "SCHOOL_ADMIN" && actor.role !== "PRINCIPAL") {
-    throw new AppError("FORBIDDEN", "The technical activity log is for the school office.")
-  }
   assertPermission(actor.role, "audit.view")
   const where =
     actor.role === "SUPERADMIN" ? {} : { organizationId: requireOrg(actor) }
