@@ -15,7 +15,8 @@ import {
   createSubject,
   createTopic,
 } from "@/server/services/academic"
-import { approveExam, generatePaper, openExam, scheduleExam, submitForReview } from "@/server/services/exams"
+import { toKolkataInput } from "@/lib/time"
+import { approveExam, closeExam, generatePaper, openExam, rescheduleExam, scheduleExam, submitForReview } from "@/server/services/exams"
 import { listLiveSittings } from "@/server/services/invigilation"
 import { activateSchool, createSchool } from "@/server/services/platform"
 import { createBankQuestion } from "@/server/services/questions"
@@ -316,6 +317,44 @@ describe("sitting access", () => {
     })
     await expect(recordSittingSignal(student, paper.examId, "TAB_LEFT")).rejects.toMatchObject({
       code: "VALIDATION",
+    })
+
+    await closeExam(controller, paper.examId)
+    await expect(
+      rescheduleExam(controller, paper.examId, "2020-01-01T09:00", "2020-01-01T10:00"),
+    ).rejects.toMatchObject({ code: "VALIDATION" })
+    await expect(
+      rescheduleExam(teacher, paper.examId, "2027-07-01T09:00", "2027-07-01T10:00"),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" })
+    const moved = await rescheduleExam(controller, paper.examId, "2027-07-01T09:00", "2027-07-01T10:00")
+    expect(moved.opened).toBe(false)
+    const scheduledAgain = await getDb().exam.findUniqueOrThrow({ where: { id: paper.examId } })
+    expect(scheduledAgain.status).toBe("APPROVED")
+    expect(scheduledAgain.closedAt).toBeNull()
+    expect(scheduledAgain.scheduledOpenAt?.toISOString()).toBe("2027-07-01T03:30:00.000Z")
+    expect((await getPlayer(student, paper.examId)).phase).toBe("submitted")
+    await expect(startAttempt(student, paper.examId)).rejects.toMatchObject({ code: "NOT_FOUND" })
+    expect((await getPlayer(classmate, paper.examId)).phase).toBe("closed")
+
+    await getDb().exam.update({ where: { id: paper.examId }, data: { status: "PUBLISHED" } })
+    await expect(
+      rescheduleExam(controller, paper.examId, "2027-08-01T09:00", "2027-08-01T10:00"),
+    ).rejects.toMatchObject({ code: "VALIDATION" })
+    await getDb().exam.update({ where: { id: paper.examId }, data: { status: "CLOSED" } })
+
+    const opens = new Date(Date.now() - 60_000)
+    const closes = new Date(Date.now() + 2 * 60 * 60 * 1000)
+    const liveAgain = await rescheduleExam(
+      controller,
+      paper.examId,
+      toKolkataInput(opens),
+      toKolkataInput(closes),
+    )
+    expect(liveAgain.opened).toBe(true)
+    expect((await getDb().exam.findUniqueOrThrow({ where: { id: paper.examId } })).status).toBe("LIVE")
+    expect((await startAttempt(classmate, paper.examId)).started).toBe(true)
+    await expect(startAttempt(student, paper.examId)).rejects.toMatchObject({
+      message: "This paper has been submitted.",
     })
   })
 })

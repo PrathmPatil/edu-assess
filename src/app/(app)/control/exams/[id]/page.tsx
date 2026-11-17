@@ -11,6 +11,7 @@ import { CancelExam } from "@/components/cancel-exam"
 import { ActionForm, Field, SubmitButton } from "@/components/forms"
 import { PaperSheet } from "@/components/paper-sheet"
 import { ResultRelease } from "@/components/result-release"
+import { ReschedulePanel } from "@/components/reschedule-panel"
 import { SittingOpenPanel } from "@/components/sitting-open-panel"
 import { StudentPreviews } from "@/components/student-previews"
 import { Textarea } from "@/components/ui/textarea"
@@ -157,31 +158,34 @@ function ExamActions({
         </div>
       ) : null}
       {status === "CLOSED" ? (
-        <ActionForm action={publishAction} className="grid max-w-lg gap-3">
-          <input type="hidden" name="examId" value={examId} />
-          <div className="text-sm">
-            <p className="font-medium">Publish the result</p>
-            <ol className="mt-1 list-decimal space-y-1 pl-5 text-muted-foreground">
-              <li>Confirm every submitted script. A suggestion is not an official mark.</li>
-              <li>Write why this result can be released.</li>
-              <li>Publish. Students and parents get their own marks. Teachers and the school office can open the whole sheet.</li>
-            </ol>
-            {roster.some((row) => row.status === "SUBMITTED" || row.status === "IN_PROGRESS") ? (
-              <p className="mt-2">
-                Some scripts are still open or unconfirmed.{" "}
-                <Link href="/control/grading" className="text-primary">
-                  Open marking
-                </Link>
-              </p>
-            ) : (
-              <p className="mt-2">Submitted scripts are confirmed. Absentees can stay not started.</p>
-            )}
-          </div>
-          <Field label="Why these results can be released" hint="At least 8 characters.">
-            <Textarea name="reason" required minLength={8} className="min-h-20" />
-          </Field>
-          <SubmitButton pendingLabel="Publishing…">Publish results</SubmitButton>
-        </ActionForm>
+        <>
+          <ReschedulePanel examId={examId} />
+          <ActionForm action={publishAction} className="grid max-w-lg gap-3">
+            <input type="hidden" name="examId" value={examId} />
+            <div className="text-sm">
+              <p className="font-medium">Publish the result</p>
+              <ol className="mt-1 list-decimal space-y-1 pl-5 text-muted-foreground">
+                <li>Confirm every submitted script. A suggestion is not an official mark.</li>
+                <li>Write why this result can be released.</li>
+                <li>Publish. Students and parents get their own marks. Teachers and the school office can open the whole sheet.</li>
+              </ol>
+              {roster.some((row) => row.status === "SUBMITTED" || row.status === "IN_PROGRESS") ? (
+                <p className="mt-2">
+                  Some scripts are still open or unconfirmed.{" "}
+                  <Link href="/control/grading" className="text-primary">
+                    Open marking
+                  </Link>
+                </p>
+              ) : (
+                <p className="mt-2">Submitted scripts are confirmed. Absentees can stay not started.</p>
+              )}
+            </div>
+            <Field label="Why these results can be released" hint="At least 8 characters.">
+              <Textarea name="reason" required minLength={8} className="min-h-20" />
+            </Field>
+            <SubmitButton pendingLabel="Publishing…">Publish results</SubmitButton>
+          </ActionForm>
+        </>
       ) : null}
       {status === "PUBLISHED" ? (
         <div className="space-y-3">

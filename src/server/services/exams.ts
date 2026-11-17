@@ -899,6 +899,84 @@ export async function scheduleExam(
   return { opened: false }
 }
 
+export async function rescheduleExam(
+  actor: Actor,
+  examId: string,
+  openAt: string,
+  closeAt: string,
+) {
+  assertPermission(actor.role, "exam.open")
+  const organization = await liveOrganization(actor)
+  let opens: Date
+  let closes: Date
+  try {
+    opens = parseKolkata(openAt)
+    closes = parseKolkata(closeAt)
+  } catch (error) {
+    throw new AppError(
+      "VALIDATION",
+      error instanceof Error ? error.message : "Use a date and time.",
+    )
+  }
+  if (closes <= opens) {
+    throw new AppError("VALIDATION", "The close time has to be after the open time.")
+  }
+  if (closes <= new Date()) {
+    throw new AppError("VALIDATION", "Choose a close time that is still ahead.")
+  }
+  const exam = await getDb().exam.findFirst({
+    where: { id: examId, organizationId: organization.id },
+  })
+  if (!exam) throw new AppError("NOT_FOUND", "Exam not found.")
+  if (exam.status !== "CLOSED") {
+    throw new AppError("VALIDATION", "Only a closed exam can be rescheduled.")
+  }
+  const now = new Date()
+  await getDb().$transaction(async (tx) => {
+    const updated = await tx.exam.updateMany({
+      where: { id: exam.id, status: "CLOSED" },
+      data: {
+        status: "APPROVED",
+        scheduledOpenAt: opens,
+        scheduledCloseAt: closes,
+        closedAt: null,
+      },
+    })
+    if (updated.count === 0) {
+      throw new AppError("VALIDATION", "Only a closed exam can be rescheduled.")
+    }
+    await writeAudit(tx, {
+      organizationId: organization.id,
+      actorId: actor.userId,
+      action: "exam.reschedule",
+      targetType: "exam",
+      targetId: exam.id,
+      metadata: { openAt: opens.toISOString(), closeAt: closes.toISOString() },
+    })
+    await notifyPaperEvent(tx, exam, {
+      kind: "exam.rescheduled",
+      teachers: {
+        title: "Sitting rescheduled",
+        body: `${exam.title} opens ${formatWhen(opens)} and closes ${formatWhen(closes)}. Scripts already submitted stay submitted.`,
+        href: teacherPaperHref(exam.id),
+      },
+      students: {
+        title: "Exam rescheduled",
+        body: `${exam.title} opens ${formatWhen(opens)}. A script you already submitted stays submitted.`,
+        href: "/learn",
+      },
+    })
+  })
+  if (opens <= now) {
+    if (organization.status !== "ACTIVE") {
+      throw new AppError("VALIDATION", "Activate the school before opening an exam.")
+    }
+    await openLiveExam(organization.id, exam.id, actor.userId, "exam.open.scheduled")
+    return { opened: true }
+  }
+  return { opened: false }
+}
+
 export async function sweepDueExams(now = new Date()) {
   const opening = await getDb().exam.findMany({
     where: { status: "APPROVED", scheduledOpenAt: { lte: now } },
