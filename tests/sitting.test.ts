@@ -4,7 +4,7 @@ import type { Actor } from "@/server/actor"
 import { getDb } from "@/server/db"
 import { hashPassword } from "@/server/passwords"
 import { emptyDatabase } from "../prisma/wipe"
-import { signalNotes } from "@/lib/sitting"
+import { screenShareAvailable, signalNotes } from "@/lib/sitting"
 import { getPlayer, startAttempt, submitAttempt } from "@/server/services/attempts"
 import {
   assignTeacher,
@@ -75,6 +75,42 @@ describe("sitting access", () => {
         ["TAB_LEFT", "TAB_LEFT", "CAMERA_ON", "COPY_BLOCKED", "CAMERA_OFF"],
       ),
     ).toEqual(["Left the tab 2 times", "Copy blocked once", "Camera off"])
+  })
+
+  it("lets a phone without screen share keep the paper open and tells the examiner", () => {
+    const rules = {
+      restrictCopyPaste: false,
+      requireCamera: false,
+      requireMicrophone: false,
+      restrictTabChange: false,
+      requireScreenShare: true,
+    }
+    expect(signalNotes(rules, ["SCREEN_UNSUPPORTED"])).toEqual(["Phone cannot share the screen"])
+    expect(screenShareAvailable({ userAgent: "Mozilla/5.0", mediaDevices: {} })).toBe(false)
+    expect(
+      screenShareAvailable({
+        userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15",
+        platform: "iPhone",
+        maxTouchPoints: 5,
+        mediaDevices: { getDisplayMedia() {} },
+      }),
+    ).toBe(false)
+    expect(
+      screenShareAvailable({
+        userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15",
+        platform: "MacIntel",
+        maxTouchPoints: 5,
+        mediaDevices: { getDisplayMedia() {} },
+      }),
+    ).toBe(false)
+    expect(
+      screenShareAvailable({
+        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0",
+        platform: "Win32",
+        maxTouchPoints: 0,
+        mediaDevices: { getDisplayMedia() {} },
+      }),
+    ).toBe(true)
   })
 
   it("stores the examiner's checks and records only the ones that are on", async () => {

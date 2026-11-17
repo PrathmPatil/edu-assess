@@ -385,6 +385,7 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background" {...guard.handlers}>
       {guard.cover}
+      {guard.notice}
       {guard.preview}
       <header className="flex items-center gap-3 border-b border-border px-3 py-2">
         <BackLink href={exitHref} className="h-8 shrink-0">

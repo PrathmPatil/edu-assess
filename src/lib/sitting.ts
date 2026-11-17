@@ -26,6 +26,7 @@ export const SITTING_KINDS = [
   "SCREEN_OFF",
   "SCREEN_WINDOW",
   "SCREEN_AWAY",
+  "SCREEN_UNSUPPORTED",
 ] as const
 
 export type SittingKind = (typeof SITTING_KINDS)[number]
@@ -75,7 +76,8 @@ export function sittingNotes(rules: SittingRules): { title: string; detail: stri
   if (rules.requireScreenShare) {
     notes.push({
       title: "Share the entire screen",
-      detail: "Share the whole screen, not a window or a browser tab. The examiner watches that preview. Leaving this tab pauses the paper until you come back.",
+      detail:
+        "Share the whole screen, not a window or a browser tab. The examiner watches that preview. A phone that cannot share the screen can still write the paper, and the examiner sees that. Leaving this tab on a computer pauses the paper until you come back.",
     })
   }
   return notes
@@ -112,14 +114,36 @@ export function signalNotes(rules: SittingRules, kinds: string[]): string[] {
     )
   }
   if (rules.requireScreenShare) {
-    const lastScreen = [...kinds].reverse().find((kind) => kind === "SCREEN_ON" || kind === "SCREEN_OFF") ?? ""
-    notes.push(lastScreen === "SCREEN_OFF" ? "Screen share stopped" : lastScreen === "SCREEN_ON" ? "Screen shared" : "Screen not shared")
+    const lastScreen =
+      [...kinds].reverse().find((kind) => kind === "SCREEN_ON" || kind === "SCREEN_OFF" || kind === "SCREEN_UNSUPPORTED") ?? ""
+    notes.push(
+      lastScreen === "SCREEN_UNSUPPORTED"
+        ? "Phone cannot share the screen"
+        : lastScreen === "SCREEN_OFF"
+          ? "Screen share stopped"
+          : lastScreen === "SCREEN_ON"
+            ? "Screen shared"
+            : "Screen not shared",
+    )
     const windows = counts.get("SCREEN_WINDOW") ?? 0
     if (windows > 0) notes.push(windows === 1 ? "Shared a window instead of the screen" : `Shared a window ${windows} times`)
     const away = counts.get("SCREEN_AWAY") ?? 0
     if (away > 0) notes.push(away === 1 ? "Left the tab once" : `Left the tab ${away} times`)
   }
   return notes
+}
+
+export function screenShareAvailable(nav: {
+  userAgent?: string
+  platform?: string
+  maxTouchPoints?: number
+  mediaDevices?: { getDisplayMedia?: unknown }
+} | null | undefined) {
+  if (!nav || typeof nav.mediaDevices?.getDisplayMedia !== "function") return false
+  const ua = nav.userAgent ?? ""
+  const ios =
+    /iPhone|iPad|iPod/i.test(ua) || (nav.platform === "MacIntel" && (nav.maxTouchPoints ?? 0) > 1)
+  return !ios
 }
 
 export function isChecked(value: unknown) {
@@ -130,7 +154,13 @@ export function ruleForKind(kind: SittingKind): keyof SittingRules {
   if (kind === "TAB_LEFT") return "restrictTabChange"
   if (kind === "COPY_BLOCKED" || kind === "PASTE_BLOCKED") return "restrictCopyPaste"
   if (kind === "CAMERA_ON" || kind === "CAMERA_OFF") return "requireCamera"
-  if (kind === "SCREEN_ON" || kind === "SCREEN_OFF" || kind === "SCREEN_WINDOW" || kind === "SCREEN_AWAY") {
+  if (
+    kind === "SCREEN_ON" ||
+    kind === "SCREEN_OFF" ||
+    kind === "SCREEN_WINDOW" ||
+    kind === "SCREEN_AWAY" ||
+    kind === "SCREEN_UNSUPPORTED"
+  ) {
     return "requireScreenShare"
   }
   return "requireMicrophone"

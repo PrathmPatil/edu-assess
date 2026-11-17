@@ -145,6 +145,7 @@ export function ExamPlayer({
   return (
     <div className="space-y-5" {...guard.handlers}>
       {guard.cover}
+      {guard.notice}
       {guard.preview}
       {guard.tabWarning ? (
         <p role="alert" className="rounded-xl border border-border bg-accent px-4 py-3 text-sm">
