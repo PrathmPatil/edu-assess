@@ -4,7 +4,7 @@ import type { Actor } from "@/server/actor"
 import { getDb } from "@/server/db"
 import { hashPassword } from "@/server/passwords"
 import { emptyDatabase } from "../prisma/wipe"
-import { screenShareAvailable, signalNotes } from "@/lib/sitting"
+import { screenShareAvailable, screenShareMode, signalNotes } from "@/lib/sitting"
 import { getPlayer, startAttempt, submitAttempt } from "@/server/services/attempts"
 import {
   assignTeacher,
@@ -85,7 +85,8 @@ describe("sitting access", () => {
       restrictTabChange: false,
       requireScreenShare: true,
     }
-    expect(signalNotes(rules, ["SCREEN_UNSUPPORTED"])).toEqual(["Phone cannot share the screen"])
+    expect(signalNotes(rules, ["SCREEN_PAGE"])).toEqual(["Exam page preview"])
+    expect(screenShareMode({ userAgent: "Mozilla/5.0 (Linux; Android 14) Chrome/120.0.0.0", mediaDevices: { getDisplayMedia() {} } })).toBe("phone")
     expect(screenShareAvailable({ userAgent: "Mozilla/5.0", mediaDevices: {} })).toBe(false)
     expect(
       screenShareAvailable({

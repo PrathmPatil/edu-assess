@@ -383,7 +383,7 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
   const hiddenCount = question.hiddenCaseCount
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-background" {...guard.handlers}>
+    <div className="fixed inset-0 z-50 flex flex-col bg-background" data-sitting-page {...guard.handlers}>
       {guard.cover}
       {guard.notice}
       {guard.preview}
@@ -507,7 +507,7 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
           </ul>
         </aside>
 
-        <section className={`${panel === "problem" ? "flex" : "hidden lg:flex"} min-h-0 flex-col overflow-y-auto border-r border-border p-4`}>
+        <section data-sitting-card className={`${panel === "problem" ? "flex" : "hidden lg:flex"} min-h-0 flex-col overflow-y-auto border-r border-border p-4`}>
           <p className="text-xs text-muted-foreground">Question {question.number} · {question.marks} marks</p>
           <h1 className="mt-1 font-heading text-2xl">{question.title}</h1>
           <p className="mt-3 text-sm leading-6">{question.prompt}</p>

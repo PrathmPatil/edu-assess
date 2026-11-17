@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent } from "react"
 import { Button } from "@/components/ui/button"
-import { OPEN_SITTING, screenShareAvailable, sittingNotes, type SittingKind, type SittingRules } from "@/lib/sitting"
+import { captureVisibleExam } from "@/lib/page-preview"
+import { OPEN_SITTING, screenShareMode, sittingNotes, type SittingKind, type SittingRules } from "@/lib/sitting"
 
 function deviceLabel(rules: SittingRules) {
   if (rules.requireCamera && rules.requireMicrophone) return "the camera and the microphone"
@@ -42,11 +43,13 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
   const [deviceError, setDeviceError] = useState("")
   const [screenReady, setScreenReady] = useState(false)
   const [screenError, setScreenError] = useState("")
-  const screenSupport = useSyncExternalStore(
+  const [pageFallback, setPageFallback] = useState(false)
+  const detectedShare = useSyncExternalStore(
     () => () => {},
-    () => (screenShareAvailable(navigator) ? "ready" : "unavailable"),
+    () => screenShareMode(navigator),
     () => "unknown" as const,
   )
+  const screenSupport = pageFallback ? "page" : detectedShare
   const [away, setAway] = useState(false)
   const streamRef = useRef<MediaStream | null>(null)
   const screenRef = useRef<MediaStream | null>(null)
@@ -92,23 +95,42 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
   }, [policy, report])
 
   useEffect(() => {
-    if (!needsScreen || screenSupport !== "unavailable") return
-    report("SCREEN_UNSUPPORTED")
-  }, [needsScreen, report, screenSupport])
+    if (!needsScreen || screenSupport !== "page") return
+    let stopped = false
+    const send = () => {
+      if (stopped || document.visibilityState === "hidden") return
+      void captureVisibleExam().then((blob) => {
+        if (!blob || stopped) return
+        const body = new FormData()
+        body.set("examId", examId)
+        body.set("kind", "screen")
+        body.set("frame", blob, "frame.jpg")
+        void fetch("/api/exams/preview", { method: "POST", body }).catch(() => undefined)
+      })
+    }
+    send()
+    report("SCREEN_PAGE")
+    const timer = window.setInterval(send, 4000)
+    return () => {
+      stopped = true
+      window.clearInterval(timer)
+    }
+  }, [examId, needsScreen, report, screenSupport])
 
   const allowScreen = useCallback(async () => {
     setScreenError("")
     if (!navigator.mediaDevices?.getDisplayMedia) {
-      setScreenReady(false)
-      setScreenError("This browser cannot share the screen.")
+      setPageFallback(true)
+      setScreenError("")
       return
     }
     try {
+      const phoneShare = screenShareMode(navigator) === "phone"
       const stream = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: { ideal: 2, max: 5 } },
         audio: false,
-        preferCurrentTab: false,
-        selfBrowserSurface: "exclude",
+        preferCurrentTab: phoneShare,
+        selfBrowserSurface: phoneShare ? "include" : "exclude",
         surfaceSwitching: "exclude",
         monitorTypeSurfaces: "include",
       } as DisplayMediaStreamOptions & {
@@ -119,7 +141,7 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
       })
       const track = stream.getVideoTracks()[0]
       const surface = track?.getSettings().displaySurface
-      if (surface && surface !== "monitor") {
+      if (!phoneShare && surface && surface !== "monitor") {
         stream.getTracks().forEach((item) => item.stop())
         setScreenReady(false)
         setScreenError("Share the entire screen. A window or a browser tab does not count.")
@@ -135,6 +157,11 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
       setScreenReady(true)
       report("SCREEN_ON")
     } catch {
+      if (screenShareMode(navigator) === "phone") {
+        setPageFallback(true)
+        setScreenError("")
+        return
+      }
       setScreenReady(false)
       setScreenError("Share the entire screen to continue. Choose the screen, not a window.")
     }
@@ -228,7 +255,7 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
     return () => window.clearInterval(timer)
   }, [devicesReady, needsDevices, policy.requireCamera, policy.requireMicrophone, report])
 
-  const pausesOnLeave = (needsScreen && screenSupport === "ready") || (active && policy.restrictTabChange)
+  const pausesOnLeave = needsScreen || (active && policy.restrictTabChange)
 
   useEffect(() => {
     if (!pausesOnLeave) return
@@ -265,8 +292,9 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
 
   const titles = sittingNotes(policy).map((note) => note.title)
   const devicesBlocked = needsDevices && !devicesReady
-  const screenBlocked = needsScreen && screenSupport !== "unavailable" && !screenReady
+  const screenBlocked = needsScreen && screenSupport !== "page" && !screenReady
   const screenChecking = screenBlocked && screenSupport === "unknown"
+  const phoneShare = screenSupport === "phone"
   const awayBlocked = pausesOnLeave && away && !devicesBlocked && !screenBlocked
   const blocked = devicesBlocked || screenBlocked || awayBlocked
 
@@ -298,7 +326,9 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
           <>
             <h2 className="font-heading text-2xl">Share the entire screen</h2>
             <p className="text-sm leading-6 text-muted-foreground">
-              The examiner watches a preview of your screen while you write. Choose the whole screen. A single window or a browser tab is refused, and leaving this tab pauses the paper.
+              {phoneShare
+                ? "Share this phone's screen. If the browser only offers this tab, choose that. If sharing is not available, the examiner watches this exam page instead."
+                : "The examiner watches a preview of your screen while you write. Choose the whole screen. A single window or a browser tab is refused, and leaving this tab pauses the paper."}
             </p>
             {screenChecking ? (
               <p className="text-sm text-muted-foreground">Checking whether this browser can share the screen.</p>
@@ -321,7 +351,9 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
           <>
             <h2 className="font-heading text-2xl">Come back to this tab</h2>
             <p className="text-sm leading-6 text-muted-foreground">
-              The paper is paused because you left this tab. Your screen is still shared with the examiner. Return to this tab to continue.
+              {screenSupport === "page"
+                ? "The paper is paused because you left this tab. Come back to continue. The examiner watches this page while you are here."
+                : "The paper is paused because you left this tab. Your screen is still shared with the examiner. Return to this tab to continue."}
             </p>
           </>
         )}
@@ -344,9 +376,9 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
     dismissTab: () => undefined,
     cover,
     notice:
-      needsScreen && screenSupport === "unavailable" ? (
+      needsScreen && screenSupport === "page" ? (
         <p role="status" className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-          This phone cannot share the screen, so the paper stays open. The examiner sees that the screen was not shared.
+          This phone cannot share the whole screen. The examiner watches this exam page while you write.
         </p>
       ) : null,
     preview: null,

@@ -143,7 +143,7 @@ export function ExamPlayer({
   const guard = useSittingGuard(examId, sitting, !locked)
 
   return (
-    <div className="space-y-5" {...guard.handlers}>
+    <div className="space-y-5" data-sitting-page {...guard.handlers}>
       {guard.cover}
       {guard.notice}
       {guard.preview}
@@ -193,7 +193,7 @@ export function ExamPlayer({
           {items.map((question) => {
             const answer = answers[question.examQuestionId]
             return (
-              <article key={question.examQuestionId} className="rounded-xl border border-border bg-card p-4">
+              <article key={question.examQuestionId} data-sitting-card className="rounded-xl border border-border bg-card p-4">
                 <p className="text-xs text-muted-foreground">
                   Question {question.number} · {question.marks}{" "}
                   {question.marks === 1 ? "mark" : "marks"}

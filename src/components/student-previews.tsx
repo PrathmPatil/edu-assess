@@ -50,7 +50,13 @@ export function StudentPreviews({
               {student.status === "IN_PROGRESS" && watching ? (
                 <div className="mt-2 grid gap-2">
                   {requireScreen ? (
-                    <PreviewFrame key={`${student.attemptId}-screen-${tick}`} attemptId={student.attemptId} kind="screen" label="Screen" tick={tick} />
+                    <PreviewFrame
+                      key={`${student.attemptId}-screen-${tick}`}
+                      attemptId={student.attemptId}
+                      kind="screen"
+                      label={student.notes.includes("Exam page preview") ? "Exam page" : "Screen"}
+                      tick={tick}
+                    />
                   ) : null}
                   {requireCamera ? (
                     <PreviewFrame key={`${student.attemptId}-camera-${tick}`} attemptId={student.attemptId} kind="camera" label="Camera" tick={tick} />
