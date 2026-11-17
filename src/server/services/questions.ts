@@ -270,6 +270,48 @@ function programBankInput(draft: ProgramDraft): QuestionInput {
   }
 }
 
+export function programQuestionInput(draft: ProgramDraft) {
+  return programBankInput(draft)
+}
+
+export function readStoredProgram(stem: string, answerKey: string) {
+  const name = /^Function:\s*([A-Za-z_][A-Za-z0-9_]*)/.exec(answerKey.trim())?.[1]
+  if (!name) return null
+  const exampleSplit = stem.split("\n\nExamples\n")
+  if (exampleSplit.length < 2) return null
+  const head = exampleSplit[0] ?? ""
+  const ruleAt = head.lastIndexOf(`\n\nWrite a function named ${name}.`)
+  if (ruleAt < 0) return null
+  const titleAndPrompt = head.slice(0, ruleAt).trim()
+  const [title, ...rest] = titleAndPrompt.split("\n\n")
+  const prompt = rest.join("\n\n").trim()
+  if (!title || title.length < 2 || prompt.length < 8) return null
+  const exampleBlock = (exampleSplit[1] ?? "").split("\n\n")[0] ?? ""
+  const samples = caseBlock(exampleBlock)
+  const body = answerKey.replace(/^Function:\s*\S+\s*\n\n/, "")
+  const hiddenMatch = /\n\nHidden cases(?:\n|$)/.exec(body)
+  if (!hiddenMatch || samples.length < 1) return null
+  const beforeHidden = body.slice(0, hiddenMatch.index)
+  const sampleStart = beforeHidden.indexOf("\n\n")
+  if (sampleStart < 0) return null
+  const sample = beforeHidden.slice(sampleStart + 2).replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim()
+  const hidden = caseBlock(body.slice(hiddenMatch.index + hiddenMatch[0].length))
+  if (sample.length < 3) return null
+  return { title: title.trim(), prompt, functionName: name, samples, hidden, sample }
+}
+
+function caseBlock(text: string): ProgrammingCase[] {
+  const rows: ProgrammingCase[] = []
+  for (const line of text.split("\n")) {
+    if (!line.startsWith("- Input ")) continue
+    const rest = line.slice("- Input ".length)
+    const arrow = rest.indexOf(" → ")
+    if (arrow <= 0) return []
+    rows.push({ input: rest.slice(0, arrow).trim(), expected: rest.slice(arrow + 3).trim() })
+  }
+  return rows
+}
+
 export async function createProgrammingQuestions(actor: Actor, drafts: ProgramDraft[]) {
   if (drafts.length < 1 || drafts.length > 20) {
     throw new AppError("VALIDATION", "Add between 1 and 20 programs.")
@@ -278,7 +320,7 @@ export async function createProgrammingQuestions(actor: Actor, drafts: ProgramDr
   for (const [index, draft] of drafts.entries()) {
     const label = drafts.length > 1 ? `Program ${index + 1}` : ""
     try {
-      inputs.push(programBankInput(draft))
+      inputs.push(programQuestionInput(draft))
     } catch (error) {
       failLabeled(label, error)
     }
@@ -350,16 +392,143 @@ export async function listBank(actor: Actor, subjectId?: string) {
     },
     orderBy: { updatedAt: "desc" },
   })
+  const ids = questions.map((question) => question.id)
+  const used =
+    ids.length === 0
+      ? []
+      : await getDb().examQuestion.findMany({
+          where: { questionVersion: { questionId: { in: ids } } },
+          select: { questionVersion: { select: { questionId: true } } },
+        })
+  const onPaper = new Set(used.map((row) => row.questionVersion.questionId))
   return questions.flatMap((question) => {
     const version = question.versions[0]
     if (!version) return []
     return [
       {
         questionId: question.id,
+        subjectId: question.subjectId,
         subjectName: question.subject.name,
         topicTitle: question.topic?.title ?? null,
+        onPaper: onPaper.has(question.id),
         version,
       },
     ]
   })
+}
+
+export async function getBankQuestion(actor: Actor, questionId: string) {
+  assertPermission(actor.role, "question.edit")
+  await liveOrganization(actor)
+  const organizationId = requireOrg(actor)
+  const question = await getDb().question.findFirst({
+    where: { id: questionId, organizationId },
+    include: {
+      subject: true,
+      topic: true,
+      versions: {
+        orderBy: { version: "desc" },
+        take: 1,
+        include: { options: { orderBy: { sortOrder: "asc" } } },
+      },
+    },
+  })
+  if (!question) throw new AppError("NOT_FOUND", "Question not found.")
+  await assertCanAuthorSubject(actor, question.subjectId)
+  const version = question.versions[0]
+  if (!version) throw new AppError("NOT_FOUND", "Question not found.")
+  return {
+    questionId: question.id,
+    subjectId: question.subjectId,
+    subjectName: question.subject.name,
+    subjectCode: question.subject.code,
+    topicId: question.topicId ?? "",
+    version,
+    program: readStoredProgram(version.stem, version.answerKey),
+  }
+}
+
+export async function updateBankQuestion(actor: Actor, questionId: string, input: QuestionInput) {
+  assertPermission(actor.role, "question.edit")
+  await liveOrganization(actor)
+  const organizationId = requireOrg(actor)
+  const parsed = questionSchema.safeParse(input)
+  if (!parsed.success) throw new AppError("VALIDATION", zodMessage(parsed.error))
+  const data = parsed.data
+  const question = await getDb().question.findFirst({
+    where: { id: questionId, organizationId },
+    include: { versions: { orderBy: { version: "desc" }, take: 1 } },
+  })
+  if (!question) throw new AppError("NOT_FOUND", "Question not found.")
+  const subject = await assertCanAuthorSubject(actor, question.subjectId)
+  if (data.subjectId !== question.subjectId) {
+    throw new AppError("VALIDATION", "Keep this question in the same subject.")
+  }
+  let topicId: string | null = null
+  if (data.topicId) {
+    const topic = await getDb().syllabusTopic.findFirst({
+      where: { id: data.topicId, organizationId: subject.organizationId, subjectId: subject.id },
+    })
+    if (!topic) throw new AppError("NOT_FOUND", "Chapter not found.")
+    topicId = topic.id
+  }
+  const previous = question.versions[0]
+  let rubric = data.rubric
+  if ((!rubric || rubric.length === 0) && previous && previous.marks === data.marks && Array.isArray(previous.rubric)) {
+    rubric = previous.rubric as RubricCriterion[]
+  }
+  validateQuestionShape(data.type, data.options, data.answerKey, rubric, data.marks)
+  const nextVersion = (previous?.version ?? 0) + 1
+  await getDb().$transaction(async (tx) => {
+    await tx.question.update({
+      where: { id: question.id },
+      data: { topicId },
+    })
+    await tx.questionVersion.create({
+      data: {
+        organizationId,
+        questionId: question.id,
+        version: nextVersion,
+        type: data.type,
+        difficulty: data.difficulty,
+        stem: data.stem,
+        marks: data.marks,
+        answerKey:
+          data.type === "MCQ" ? (data.options.find((option) => option.isCorrect)?.text ?? "") : data.answerKey,
+        explanation: data.explanation,
+        rubric: rubric && rubric.length > 0 ? rubric : undefined,
+        source: "bank",
+        options:
+          data.type === "MCQ"
+            ? {
+                create: data.options.map((option, index) => ({
+                  label: String.fromCharCode(65 + index),
+                  text: option.text,
+                  isCorrect: option.isCorrect,
+                  sortOrder: index,
+                })),
+              }
+            : undefined,
+      },
+    })
+  })
+  return { questionId: question.id }
+}
+
+export async function deleteBankQuestion(actor: Actor, questionId: string) {
+  assertPermission(actor.role, "question.edit")
+  await liveOrganization(actor)
+  const organizationId = requireOrg(actor)
+  const question = await getDb().question.findFirst({
+    where: { id: questionId, organizationId },
+  })
+  if (!question) throw new AppError("NOT_FOUND", "Question not found.")
+  await assertCanAuthorSubject(actor, question.subjectId)
+  const used = await getDb().examQuestion.count({
+    where: { questionVersion: { questionId: question.id } },
+  })
+  if (used > 0) {
+    throw new AppError("VALIDATION", "A paper still uses this question, so it cannot be removed.")
+  }
+  await getDb().question.delete({ where: { id: question.id } })
 }

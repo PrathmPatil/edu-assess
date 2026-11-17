@@ -34,7 +34,14 @@ import {
   enrollStudent,
   updateSchoolSettings,
 } from "@/server/services/academic"
-import { createBankQuestions, createProgrammingQuestions, parseCaseLines } from "@/server/services/questions"
+import {
+  createBankQuestions,
+  createProgrammingQuestions,
+  deleteBankQuestion,
+  parseCaseLines,
+  programQuestionInput,
+  updateBankQuestion,
+} from "@/server/services/questions"
 import { parseStudentSheet } from "@/server/student-sheet"
 import { saveAnswer, startAttempt, submitAttempt } from "@/server/services/attempts"
 import { reviewGrade } from "@/server/services/grading"
@@ -367,6 +374,56 @@ export async function createQuestionAction(_state: ActionState, formData: FormDa
       })
     }
     await createBankQuestions(actor, inputs)
+    redirect("/teach/questions")
+  })
+}
+
+export async function updateBankQuestionAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const actor = await requireActor()
+    const questionId = field(formData, "questionId")
+    if (field(formData, "kind") === "program") {
+      const draft = programQuestionInput({
+        subjectId: field(formData, "subjectId"),
+        topicId: field(formData, "topicId"),
+        title: field(formData, "title"),
+        prompt: field(formData, "prompt"),
+        functionName: field(formData, "function"),
+        marks: Number(field(formData, "marks")),
+        samples: parseCaseLines(field(formData, "samples"), "Sample cases"),
+        hidden: parseCaseLines(field(formData, "hidden"), "Hidden cases"),
+        sample: field(formData, "sample"),
+      })
+      await updateBankQuestion(actor, questionId, draft)
+    } else {
+      const type = field(formData, "type") as "MCQ" | "SHORT" | "DESCRIPTIVE"
+      const options =
+        type === "MCQ"
+          ? [0, 1, 2, 3].map((option) => ({
+              text: field(formData, `option${option}`),
+              isCorrect: field(formData, "correct") === String(option),
+            }))
+          : []
+      await updateBankQuestion(actor, questionId, {
+        subjectId: field(formData, "subjectId"),
+        topicId: field(formData, "topicId") || undefined,
+        type,
+        difficulty: field(formData, "difficulty") as "easy",
+        stem: field(formData, "stem"),
+        marks: Number(field(formData, "marks")),
+        answerKey: field(formData, "answerKey"),
+        explanation: field(formData, "explanation"),
+        options,
+      })
+    }
+    redirect("/teach/questions")
+  })
+}
+
+export async function deleteBankQuestionAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const actor = await requireActor()
+    await deleteBankQuestion(actor, field(formData, "questionId"))
     redirect("/teach/questions")
   })
 }

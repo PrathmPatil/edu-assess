@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { Suspense } from "react"
-import { createTopicAction } from "@/app/actions"
+import { createTopicAction, deleteBankQuestionAction } from "@/app/actions"
 import { ActionForm, Field, Select, SubmitButton } from "@/components/forms"
 import { RecordFilters } from "@/components/record-filters"
 import { Button } from "@/components/ui/button"
@@ -38,13 +38,14 @@ async function Questions() {
     ),
   ])
   const canAuthor = roleHas(actor.role, "question.create")
+  const canEdit = roleHas(actor.role, "question.edit")
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-heading text-3xl">Question bank</h1>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-            Questions for the subjects you teach. Add several at once, including more than one program for Programming Language. A paper copies them, so later edits here do not rewrite a paper already generated.
+            Questions for the subjects you teach. Edit updates the bank copy. A paper that already copied a question keeps that copy. Remove deletes a question that is not on a paper.
           </p>
         </div>
         {canAuthor ? (
@@ -61,7 +62,11 @@ async function Questions() {
         <RecordFilters
           groupLabel="Subject"
           placeholder="Question text or chapter"
-          columns={["Question", "Subject", "Chapter", "Type", "Marks", "Source"]}
+          columns={
+            canEdit
+              ? ["Question", "Subject", "Chapter", "Type", "Marks", "Source", "Actions"]
+              : ["Question", "Subject", "Chapter", "Type", "Marks", "Source"]
+          }
           items={bank.map((item) => {
             const kind = questionTypeLabel(item.version.type)
             const stem = item.version.stem.length > 180 ? `${item.version.stem.slice(0, 180)}…` : item.version.stem
@@ -72,12 +77,39 @@ async function Questions() {
               status: kind,
               content: (
                 <tr className="border-b border-border/70 last:border-0">
-                  <td className="max-w-md px-3 py-3">{stem}</td>
-                  <td className="whitespace-nowrap px-3 py-3">{item.subjectName}</td>
-                  <td className="whitespace-nowrap px-3 py-3">{item.topicTitle || "—"}</td>
-                  <td className="whitespace-nowrap px-3 py-3">{kind}</td>
-                  <td className="whitespace-nowrap px-3 py-3">{item.version.marks}</td>
-                  <td className="whitespace-nowrap px-3 py-3">{item.version.source === "generated" ? "Syllabus draft" : "Bank"}</td>
+                  <td className="max-w-xs px-3 py-3 align-top">{stem}</td>
+                  <td className="px-3 py-3 align-top">{item.subjectName}</td>
+                  <td className="max-w-36 px-3 py-3 align-top">{item.topicTitle || "—"}</td>
+                  <td className="px-3 py-3 align-top">{kind}</td>
+                  <td className="px-3 py-3 align-top">{item.version.marks}</td>
+                  <td className="px-3 py-3 align-top">{item.version.source === "generated" ? "Syllabus draft" : "Bank"}</td>
+                  {canEdit ? (
+                    <td className="px-3 py-3 align-top">
+                      <div className="flex flex-col items-start gap-1.5">
+                        <Button
+                          nativeButton={false}
+                          render={<Link href={`/teach/questions/${item.questionId}`} />}
+                          variant="outline"
+                          className="h-9"
+                        >
+                          Edit
+                        </Button>
+                        {item.onPaper ? (
+                          <span className="text-xs text-muted-foreground">On a paper</span>
+                        ) : (
+                          <ActionForm
+                            action={deleteBankQuestionAction}
+                            confirm="Remove this question from the bank? This cannot be undone."
+                          >
+                            <input type="hidden" name="questionId" value={item.questionId} />
+                            <SubmitButton variant="outline" pendingLabel="Removing…">
+                              Remove
+                            </SubmitButton>
+                          </ActionForm>
+                        )}
+                      </div>
+                    </td>
+                  ) : null}
                 </tr>
               ),
             }
