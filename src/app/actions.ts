@@ -181,15 +181,24 @@ export async function enrollAction(_state: ActionState, formData: FormData): Pro
 }
 
 export async function createTopicAction(_state: ActionState, formData: FormData): Promise<ActionState> {
-  return done(async () => {
+  let topic: NonNullable<ActionState>["topic"]
+  const result = await runAction(async () => {
     const actor = await requireActor()
-    await createTopic(actor, {
+    const created = await createTopic(actor, {
       subjectId: field(formData, "subjectId"),
       chapter: field(formData, "chapter"),
       title: field(formData, "title"),
       learningOutcome: field(formData, "learningOutcome"),
     })
-  }, "Chapter added.")
+    topic = {
+      id: created.id,
+      subjectId: created.subjectId,
+      chapter: created.chapter,
+      title: created.title,
+    }
+  })
+  if (result) return result
+  return { notice: "Chapter added.", topic }
 }
 
 export async function createPersonAction(_state: ActionState, formData: FormData): Promise<ActionState> {

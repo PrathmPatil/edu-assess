@@ -31,7 +31,7 @@ async function NewQuestion() {
         <BackLink href="/teach/questions">Back to the bank</BackLink>
         <h1 className="mt-2 font-heading text-3xl">New question</h1>
         <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-          Save one question, or add several before you save. For Programming Language, each card is a program with sample cases.
+          Save one question, or add several before you save. For Programming Language, the numbered chapters are the ten practice programs. Add a chapter on this page when the question is a different one.
         </p>
       </div>
       {roleHas(actor.role, "question.create") && subjects.length > 0 ? (

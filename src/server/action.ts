@@ -13,6 +13,7 @@ export type ActionState = {
   error?: string
   notice?: string
   fieldErrors?: Record<string, string>
+  topic?: { id: string; subjectId: string; chapter: string; title: string }
 } | null
 
 export async function runAction(

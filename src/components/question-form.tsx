@@ -1,11 +1,14 @@
 "use client"
 
-import { useMemo, useState } from "react"
-import { createQuestionAction } from "@/app/actions"
+import { useCallback, useMemo, useState } from "react"
+import { useActionState } from "react"
+import { createQuestionAction, createTopicAction } from "@/app/actions"
 import { ActionForm, Field, Select, SubmitButton } from "@/components/forms"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { byChapter } from "@/lib/chapters"
+import type { ActionState } from "@/server/action"
 
 type Subject = { id: string; name: string; code: string }
 type Topic = { id: string; subjectId: string; chapter: string; title: string }
@@ -16,16 +19,23 @@ const MAX_QUESTIONS = 20
 
 export function QuestionForm({ subjects, topics }: { subjects: Subject[]; topics: Topic[] }) {
   const [subjectId, setSubjectId] = useState(subjects[0]?.id ?? "")
+  const [added, setAdded] = useState<Topic[]>([])
+  const [focusTopicId, setFocusTopicId] = useState("")
+  const addTopic = useCallback((topic: Topic) => {
+    setAdded((current) => (current.some((item) => item.id === topic.id) ? current : [...current, topic]))
+    setFocusTopicId(topic.id)
+  }, [])
   const programming = subjects.find((subject) => subject.id === subjectId)?.code === "PROG"
-  const visibleTopics = useMemo(
-    () => topics.filter((topic) => topic.subjectId === subjectId),
-    [topics, subjectId],
-  )
+  const visibleTopics = useMemo(() => {
+    const base = topics.filter((topic) => topic.subjectId === subjectId)
+    const extra = added.filter((topic) => topic.subjectId === subjectId && !base.some((item) => item.id === topic.id))
+    return byChapter([...base, ...extra])
+  }, [topics, added, subjectId])
 
   return (
-    <ActionForm action={createQuestionAction} className="grid max-w-2xl gap-4">
+    <div className="grid max-w-2xl gap-4">
       <Field label="Subject">
-        <Select name="subjectId" value={subjectId} onChange={(event) => setSubjectId(event.target.value)}>
+        <Select value={subjectId} onChange={(event) => setSubjectId(event.target.value)}>
           {subjects.map((subject) => (
             <option key={subject.id} value={subject.id}>
               {subject.name}
@@ -34,11 +44,87 @@ export function QuestionForm({ subjects, topics }: { subjects: Subject[]; topics
         </Select>
       </Field>
       {programming ? (
-        <ProgramQuestions topics={visibleTopics} />
+        <NewChapterForm
+          subjectId={subjectId}
+          onCreated={addTopic}
+        />
+      ) : null}
+      <ActionForm action={createQuestionAction} className="grid gap-4">
+        <input type="hidden" name="subjectId" value={subjectId} />
+        {programming ? (
+          <ProgramQuestions topics={visibleTopics} focusTopicId={focusTopicId} />
+        ) : (
+          <WrittenQuestions topics={visibleTopics} />
+        )}
+      </ActionForm>
+    </div>
+  )
+}
+
+function NewChapterForm({
+  subjectId,
+  onCreated,
+}: {
+  subjectId: string
+  onCreated: (topic: Topic) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [formKey, setFormKey] = useState(0)
+  const action = useCallback(async (state: ActionState, formData: FormData) => {
+    const result = await createTopicAction(state, formData)
+    if (result?.topic) {
+      onCreated(result.topic)
+      setFormKey((key) => key + 1)
+      setOpen(false)
+    }
+    return result
+  }, [onCreated])
+  const [state, formAction] = useActionState(action, null)
+
+  return (
+    <div className="grid gap-3 rounded-xl border border-border bg-card p-4">
+      <p className="text-sm text-muted-foreground">
+        Chapters 1 to 10 are the practice programs. For a different question, add a chapter. It is selected on the cards below, and a paper includes it when that chapter is ticked. Use a name other than 1–10 so the paper keeps this question on its own.
+      </p>
+      {open ? (
+        <form key={formKey} action={formAction} className="grid gap-3">
+          <input type="hidden" name="subjectId" value={subjectId} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Chapter" hint="For example, Strings.">
+              <Input name="chapter" required className="h-10" />
+            </Field>
+            <Field label="Topic" hint="For example, Counting.">
+              <Input name="title" required minLength={2} className="h-10" />
+            </Field>
+          </div>
+          <Field label="Learning outcome" hint="What the student should be able to do.">
+            <Textarea name="learningOutcome" required minLength={8} className="min-h-20" />
+          </Field>
+          <div className="flex flex-wrap gap-3">
+            <SubmitButton pendingLabel="Adding…">Add chapter</SubmitButton>
+            <Button type="button" variant="outline" className="h-10" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+          </div>
+          {state?.error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {state.error}
+            </p>
+          ) : null}
+        </form>
       ) : (
-        <WrittenQuestions topics={visibleTopics} />
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" variant="outline" className="h-10" onClick={() => setOpen(true)}>
+            New chapter
+          </Button>
+          {state?.notice ? (
+            <p role="status" className="text-sm text-primary">
+              {state.notice} The program cards use it.
+            </p>
+          ) : null}
+        </div>
       )}
-    </ActionForm>
+    </div>
   )
 }
 
@@ -173,9 +259,18 @@ function WrittenQuestions({ topics }: { topics: Topic[] }) {
   )
 }
 
-function ProgramQuestions({ topics }: { topics: Topic[] }) {
-  const [cards, setCards] = useState([{ key: 1 }])
+function ProgramQuestions({ topics, focusTopicId }: { topics: Topic[]; focusTopicId: string }) {
+  const [cards, setCards] = useState<{ key: number; topicId: string }[]>([
+    { key: 1, topicId: topics[0]?.id ?? "" },
+  ])
   const [nextKey, setNextKey] = useState(2)
+  const [appliedFocus, setAppliedFocus] = useState(focusTopicId)
+  if (focusTopicId !== appliedFocus) {
+    setAppliedFocus(focusTopicId)
+    if (focusTopicId) {
+      setCards((current) => current.map((card) => ({ ...card, topicId: focusTopicId })))
+    }
+  }
 
   return (
     <>
@@ -204,8 +299,17 @@ function ProgramQuestions({ topics }: { topics: Topic[] }) {
                 </Button>
               ) : null}
             </div>
-            <Field label="Chapter">
-              <Select name={`q${index}_topicId`} required defaultValue={topics[0]?.id ?? ""}>
+            <Field label="Chapter" hint="Pick a practice program, or the chapter you added above.">
+              <Select
+                name={`q${index}_topicId`}
+                required
+                value={card.topicId || focusTopicId || topics[0]?.id || ""}
+                onChange={(event) =>
+                  setCards((current) =>
+                    current.map((item) => (item.key === card.key ? { ...item, topicId: event.target.value } : item)),
+                  )
+                }
+              >
                 {topics.map((topic) => (
                   <option key={topic.id} value={topic.id}>
                     {topic.chapter} · {topic.title}
@@ -275,7 +379,13 @@ function ProgramQuestions({ topics }: { topics: Topic[] }) {
             className="h-10"
             disabled={cards.length >= MAX_QUESTIONS}
             onClick={() => {
-              setCards((current) => [...current, { key: nextKey }])
+              setCards((current) => [
+                ...current,
+                {
+                  key: nextKey,
+                  topicId: focusTopicId || current[current.length - 1]?.topicId || topics[0]?.id || "",
+                },
+              ])
               setNextKey((current) => current + 1)
             }}
           >
