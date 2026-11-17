@@ -1,11 +1,10 @@
 import Link from "next/link"
 import { Suspense } from "react"
-import { createTopicAction, deleteBankQuestionAction } from "@/app/actions"
-import { ActionForm, Field, Select, SubmitButton } from "@/components/forms"
+import { deleteBankQuestionAction } from "@/app/actions"
+import { QuestionBankActions } from "@/components/add-chapter-dialog"
+import { ActionForm, SubmitButton } from "@/components/forms"
 import { RecordFilters } from "@/components/record-filters"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
 import { requireActor } from "@/server/auth"
 import { roleHas } from "@/server/permissions"
 import { teacherOfferings, topicsForSubjects } from "@/server/services/academic"
@@ -49,9 +48,7 @@ async function Questions() {
           </p>
         </div>
         {canAuthor ? (
-          <Button nativeButton={false} render={<Link href="/teach/questions/new" />} className="h-10 px-4">
-            New question
-          </Button>
+          <QuestionBankActions subjects={subjects.map((subject) => ({ id: subject.id, name: subject.name }))} />
         ) : null}
       </div>
       {bank.length === 0 ? (
@@ -116,30 +113,6 @@ async function Questions() {
           })}
         />
       )}
-      {canAuthor && subjects.length > 0 ? (
-        <ActionForm action={createTopicAction} className="grid max-w-lg gap-3 rounded-xl border border-border bg-card p-4">
-          <h2 className="font-heading text-xl">Add a chapter</h2>
-          <Field label="Subject">
-            <Select name="subjectId" defaultValue={subjects[0]?.id}>
-              {subjects.map((subject) => (
-                <option key={subject.id} value={subject.id}>
-                  {subject.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Chapter">
-            <Input name="chapter" required className="h-10" />
-          </Field>
-          <Field label="Topic">
-            <Input name="title" required className="h-10" />
-          </Field>
-          <Field label="Learning outcome">
-            <Textarea name="learningOutcome" required minLength={8} className="min-h-20" />
-          </Field>
-          <SubmitButton pendingLabel="Adding…">Add chapter</SubmitButton>
-        </ActionForm>
-      ) : null}
       {topics.length > 0 ? (
         <p className="text-sm text-muted-foreground">{topics.length} chapters are available for your subjects.</p>
       ) : null}
