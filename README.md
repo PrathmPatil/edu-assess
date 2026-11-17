@@ -78,3 +78,4 @@ The teacher generates a draft, then submits it for approval. A student cannot se
 Closing a live exam submits anyone still writing and grades the scripts. Publishing is allowed only when the exam is closed, nobody is still writing, and no submitted script is left as a suggestion. Cancelling is only possible before the exam is live.
 
 Times in the product are shown in Asia/Kolkata.
+# pariksha
