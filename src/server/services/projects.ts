@@ -148,6 +148,9 @@ export async function getProject(actor: Actor, projectId: string) {
     brief: project.brief,
     classLabel: `Class ${project.classSection.gradeLabel} ${project.classSection.division}`,
     subjectName: project.subject.name,
+    status: (project as any).status || "ACTIVE",
+    feedback: (project as any).feedback || "",
+    isTeacher: actor.role === "TEACHER" || actor.role === "LAB_INSTRUCTOR" || roleHas(actor.role, "school.view"),
     files: project.files.map((file) => ({
       id: file.id,
       name: file.name,
@@ -265,4 +268,71 @@ export async function postProjectMessage(actor: Actor, input: { projectId: strin
   })
   await getDb().classProject.update({ where: { id: project.id }, data: { updatedAt: new Date() } })
   return { messageId: message.id, createdAt: message.createdAt.toISOString() }
+}
+
+export async function deleteProjectFile(actor: Actor, projectId: string, fileId: string) {
+  const project = await loadProject(actor, projectId)
+  const isTeacher = actor.role === "TEACHER" || actor.role === "LAB_INSTRUCTOR" || roleHas(actor.role, "school.view")
+  
+  if (!isTeacher) {
+    throw new AppError("FORBIDDEN", "Only a teacher can manage project files.")
+  }
+
+  const deleted = await getDb().projectFile.deleteMany({
+    where: { id: fileId, projectId: project.id },
+  })
+  
+  if (deleted.count === 0) throw new AppError("NOT_FOUND", "File not found.")
+  
+  await getDb().classProject.update({ where: { id: project.id }, data: { updatedAt: new Date() } })
+  return { deleted: true }
+}
+
+export async function renameProjectFile(actor: Actor, projectId: string, fileId: string, newName: string) {
+  const project = await loadProject(actor, projectId)
+  const name = cleanName(newName)
+  
+  const existing = await getDb().projectFile.findUnique({
+    where: { projectId_name: { projectId: project.id, name } },
+  })
+  if (existing) {
+    throw new AppError("VALIDATION", "That file name is already in use.", {
+      name: "Choose a different name.",
+    })
+  }
+
+  const updated = await getDb().projectFile.updateMany({
+    where: { id: fileId, projectId: project.id },
+    data: { name },
+  })
+  
+  if (updated.count === 0) throw new AppError("NOT_FOUND", "File not found.")
+  
+  await getDb().classProject.update({ where: { id: project.id }, data: { updatedAt: new Date() } })
+  return { name }
+}
+
+export async function updateProjectStatus(actor: Actor, projectId: string, status: string, feedback?: string) {
+  const project = await loadProject(actor, projectId)
+  const isTeacher = actor.role === "TEACHER" || actor.role === "LAB_INSTRUCTOR" || roleHas(actor.role, "school.view")
+  
+  if (!isTeacher && status !== "SUBMITTED") {
+    throw new AppError("FORBIDDEN", "Only a teacher can review this project.")
+  }
+
+  const validStatuses = ["ACTIVE", "SUBMITTED", "REVIEWED"]
+  if (!validStatuses.includes(status)) {
+    throw new AppError("VALIDATION", "Invalid status.")
+  }
+
+  await getDb().classProject.update({
+    where: { id: project.id },
+    data: {
+      status: status as any,
+      feedback: feedback !== undefined ? feedback.slice(0, 2000) : undefined,
+      updatedAt: new Date(),
+    },
+  })
+
+  return { status }
 }

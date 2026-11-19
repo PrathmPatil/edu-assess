@@ -101,6 +101,9 @@ async function Practicals() {
         <Field label="Expected output">
           <Textarea name="expectedOutput" required className="min-h-16 font-mono text-xs" />
         </Field>
+        <Field label="Test cases (Optional)" hint="One per line: input1, input2 | expected_output">
+          <Textarea name="testCases" className="min-h-20 font-mono text-xs" placeholder={"10, 20 | 30\n5, 5 | 10"} />
+        </Field>
         <SubmitButton pendingLabel="Saving…">Create practical</SubmitButton>
       </ActionForm>
     </div>

@@ -365,6 +365,9 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
         return
       }
       if (body?.official) setLocked(true)
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => undefined)
+      }
       setConfirming(false)
       router.push(`${pathname}?submitted=1`)
       return
@@ -375,7 +378,7 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
     }
   }
 
-  const guard = useSittingGuard(data.examId, data.sitting, data.mode === "exam" && !locked)
+  const guard = useSittingGuard(data.examId, data.sitting, data.mode === "exam" && !locked, data.attemptId)
   if (submittedView || (data.mode === "exam" && locked)) {
     return <PaperCongratulations title={data.title} preview={data.mode === "preview"} dashboardHref={dashboardHref} />
   }
@@ -388,9 +391,19 @@ export function CodingWorkspace({ data, exitHref }: { data: CodingWorkspaceData;
       {guard.notice}
       {guard.preview}
       <header className="flex items-center gap-3 border-b border-border px-3 py-2">
-        <BackLink href={exitHref} className="h-8 shrink-0">
+        <Button
+          variant="outline"
+          className="h-8 shrink-0 print:hidden"
+          onClick={() => {
+            if (data.mode === "exam" && !locked) {
+              guard.confirmExit(exitHref)
+            } else {
+              window.location.href = exitHref
+            }
+          }}
+        >
           Back
-        </BackLink>
+        </Button>
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{data.title}</p>
           <p className="truncate text-xs text-muted-foreground">

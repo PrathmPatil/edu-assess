@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent } from "react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { captureVisibleExam } from "@/lib/page-preview"
 import { OPEN_SITTING, screenShareMode, sittingNotes, type SittingKind, type SittingRules } from "@/lib/sitting"
@@ -35,7 +36,13 @@ function sendFrame(examId: string, kind: "screen" | "camera", video: HTMLVideoEl
   )
 }
 
-export function useSittingGuard(examId: string, rules: SittingRules | null | undefined, active: boolean) {
+export function useSittingGuard(
+  examId: string,
+  rules: SittingRules | null | undefined,
+  active: boolean,
+  attemptId: string | null = null,
+) {
+  const router = useRouter()
   const policy = rules ?? OPEN_SITTING
   const needsDevices = active && (policy.requireCamera || policy.requireMicrophone)
   const needsScreen = active && policy.requireScreenShare
@@ -44,6 +51,15 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
   const [screenReady, setScreenReady] = useState(false)
   const [screenError, setScreenError] = useState("")
   const [pageFallback, setPageFallback] = useState(false)
+  const [fullscreen, setFullscreen] = useState(false)
+
+  useEffect(() => {
+    const handle = () => setFullscreen(!!document.fullscreenElement)
+    document.addEventListener("fullscreenchange", handle)
+    handle()
+    return () => document.removeEventListener("fullscreenchange", handle)
+  }, [])
+
   const detectedShare = useSyncExternalStore(
     () => () => {},
     () => screenShareMode(navigator),
@@ -51,6 +67,8 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
   )
   const screenSupport = pageFallback ? "page" : detectedShare
   const [away, setAway] = useState(false)
+  const [confirmingExit, setConfirmingExit] = useState<{ href: string } | null>(null)
+  const [pendingExit, setPendingExit] = useState(false)
   const streamRef = useRef<MediaStream | null>(null)
   const screenRef = useRef<MediaStream | null>(null)
   const lastSignal = useRef<Record<string, number>>({})
@@ -127,18 +145,16 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
     try {
       const phoneShare = screenShareMode(navigator) === "phone"
       const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: { ideal: 2, max: 5 } },
+        video: {
+          displaySurface: phoneShare ? "browser" : "monitor",
+          frameRate: { ideal: 2, max: 5 },
+        },
         audio: false,
         preferCurrentTab: phoneShare,
         selfBrowserSurface: phoneShare ? "include" : "exclude",
         surfaceSwitching: "exclude",
         monitorTypeSurfaces: "include",
-      } as DisplayMediaStreamOptions & {
-        preferCurrentTab?: boolean
-        selfBrowserSurface?: "exclude" | "include"
-        surfaceSwitching?: "exclude" | "include"
-        monitorTypeSurfaces?: "exclude" | "include"
-      })
+      } as any)
       const track = stream.getVideoTracks()[0]
       const surface = track?.getSettings().displaySurface
       if (!phoneShare && surface && surface !== "monitor") {
@@ -153,9 +169,17 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
       track?.addEventListener("ended", () => {
         setScreenReady(false)
         report("SCREEN_OFF")
+        if (document.fullscreenElement) {
+          void document.exitFullscreen().catch(() => undefined)
+        }
       })
       setScreenReady(true)
       report("SCREEN_ON")
+
+      // Attempt to enter fullscreen to "lock" the view to the exam panel
+      if (!phoneShare && !document.fullscreenElement) {
+        void document.documentElement.requestFullscreen().catch(() => undefined)
+      }
     } catch {
       if (screenShareMode(navigator) === "phone") {
         setPageFallback(true)
@@ -295,8 +319,10 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
   const screenBlocked = needsScreen && screenSupport !== "page" && !screenReady
   const screenChecking = screenBlocked && screenSupport === "unknown"
   const phoneShare = screenSupport === "phone"
-  const awayBlocked = pausesOnLeave && away && !devicesBlocked && !screenBlocked
-  const blocked = devicesBlocked || screenBlocked || awayBlocked
+  const fullscreenRequired = needsScreen && screenSupport !== "page"
+  const fullscreenBlocked = active && fullscreenRequired && !fullscreen && screenReady
+  const awayBlocked = pausesOnLeave && away && !devicesBlocked && !screenBlocked && !fullscreenBlocked
+  const blocked = devicesBlocked || screenBlocked || awayBlocked || fullscreenBlocked
 
   const cover = blocked ? (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-background/95 p-6">
@@ -328,7 +354,7 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
             <p className="text-sm leading-6 text-muted-foreground">
               {phoneShare
                 ? "Share this phone's screen. If the browser only offers this tab, choose that. If sharing is not available, the examiner watches this exam page instead."
-                : "The examiner watches a preview of your screen while you write. Choose the whole screen. A single window or a browser tab is refused, and leaving this tab pauses the paper."}
+                : "The examiner watches a preview of your screen while you write. Choose the whole screen. A single window or a browser tab is refused. The app will enter full screen once you start."}
             </p>
             {screenChecking ? (
               <p className="text-sm text-muted-foreground">Checking whether this browser can share the screen.</p>
@@ -347,6 +373,21 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
               </Button>
             )}
           </>
+        ) : fullscreenBlocked ? (
+          <>
+            <h2 className="font-heading text-2xl">Enter full screen</h2>
+            <p className="text-sm leading-6 text-muted-foreground">
+              This exam requires full screen mode to hide distractions and ensure a fair testing environment.
+            </p>
+            <div className="flex flex-wrap gap-2 pt-2">
+              <Button type="button" className="h-10" onClick={() => void document.documentElement.requestFullscreen()}>
+                Enter full screen
+              </Button>
+              <Button type="button" variant="outline" className="h-10" onClick={() => setConfirmingExit({ href: "/learn" })}>
+                Close exam
+              </Button>
+            </div>
+          </>
         ) : (
           <>
             <h2 className="font-heading text-2xl">Come back to this tab</h2>
@@ -361,6 +402,96 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
     </div>
   ) : null
 
+  useEffect(() => {
+    if (!active) return
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if ((window as any)._isExitingExam) return
+      e.preventDefault()
+      e.returnValue = "Are you sure you want to close the exam? You will not be able to re-attend the exam."
+    }
+    const handlePopState = () => {
+      setConfirmingExit({ href: "/learn" })
+      window.history.pushState(null, "", window.location.href)
+    }
+    window.addEventListener("beforeunload", onBeforeUnload)
+    window.history.pushState(null, "", window.location.href)
+    window.addEventListener("popstate", handlePopState)
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload)
+      window.removeEventListener("popstate", handlePopState)
+    }
+  }, [active])
+
+  useEffect(() => {
+    if (!active) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault()
+        e.stopPropagation()
+        // If an exit confirmation is already showing, Esc should just close it (Stay and finish)
+        if (confirmingExit) {
+          setConfirmingExit(null)
+          return
+        }
+        // Otherwise, Esc acts as the Back button
+        setConfirmingExit({ href: "/learn" })
+      }
+    }
+    // Use both keydown and keyup to catch Escape more reliably across browsers
+    window.addEventListener("keydown", onKeyDown, true)
+    window.addEventListener("keyup", onKeyDown, true)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true)
+      window.removeEventListener("keyup", onKeyDown, true)
+    }
+  }, [active, confirmingExit])
+
+  const exitModal = confirmingExit ? (
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-background/80 p-4" role="dialog" aria-modal="true" aria-labelledby="exit-guard-title">
+      <div className="w-full max-w-md space-y-3 rounded-xl border border-border bg-card p-5 shadow-2xl">
+        <h2 id="exit-guard-title" className="font-heading text-2xl text-destructive">Close the exam?</h2>
+        <p className="text-sm leading-6 text-muted-foreground font-medium">
+          Are you sure you want to close the exam? You will not be able to re-attend the exam.
+        </p>
+        <p className="text-sm leading-6 text-muted-foreground">
+          Your current progress is saved. If you leave now, your paper will be marked as submitted.
+        </p>
+        <div className="flex flex-wrap gap-2 pt-2">
+          <Button type="button" variant="outline" className="h-10" onClick={() => setConfirmingExit(null)}>
+            Stay and finish
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            className="h-10"
+            disabled={pendingExit}
+            onClick={async () => {
+              setPendingExit(true)
+              try {
+                if (attemptId) {
+                  await fetch("/api/exams/submit-force", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ attemptId }),
+                  })
+                }
+                ;(window as any)._isExitingExam = true
+                if (document.fullscreenElement) {
+                  void document.exitFullscreen().catch(() => undefined)
+                }
+                window.location.href = confirmingExit.href
+              } catch {
+                setPendingExit(false)
+              }
+            }}
+          >
+            {pendingExit ? "Closing..." : "Close exam"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  ) : null
+
   return {
     handlers: {
       onCopyCapture: blockTransfer,
@@ -371,10 +502,18 @@ export function useSittingGuard(examId: string, rules: SittingRules | null | und
       onKeyDownCapture: blockKeys,
       onContextMenu: blockMenu,
     },
+    confirmExit: (href: string) => {
+      setConfirmingExit({ href })
+    },
     titles,
     tabWarning: "",
     dismissTab: () => undefined,
-    cover,
+    cover: (
+      <>
+        {cover}
+        {exitModal}
+      </>
+    ),
     notice:
       needsScreen && screenSupport === "page" ? (
         <p role="status" className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">

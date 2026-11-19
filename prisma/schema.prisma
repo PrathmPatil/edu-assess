@@ -264,6 +264,12 @@ model Subject {
   @@unique([organizationId, code])
 }
 
+enum ProjectStatus {
+  ACTIVE
+  SUBMITTED
+  REVIEWED
+}
+
 model ClassProject {
   id             String       @id @default(uuid()) @db.Uuid
   organizationId String       @db.Uuid
@@ -274,6 +280,8 @@ model ClassProject {
   subject        Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   title          String
   brief          String       @default("")
+  status         ProjectStatus @default(ACTIVE)
+  feedback       String       @default("")
   createdById    String       @db.Uuid
   createdBy      User         @relation("ProjectCreator", fields: [createdById], references: [id])
   createdAt      DateTime     @default(now())
@@ -762,6 +770,7 @@ model PracticalTask {
   brief            String
   starterCode      String       @default("")
   expectedOutput   String
+  testCases        Json?
   instructionLimit Int          @default(2000)
   createdById      String       @db.Uuid
   createdAt        DateTime     @default(now())
@@ -785,6 +794,7 @@ model PracticalSubmission {
   steps          Int           @default(0)
   status         String        @default("SUBMITTED")
   reviewerNote   String        @default("")
+  caseResults    Json?
   createdAt      DateTime      @default(now())
 
   @@unique([taskId, studentId])

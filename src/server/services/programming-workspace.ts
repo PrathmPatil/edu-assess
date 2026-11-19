@@ -14,6 +14,7 @@ import {
 import { PROGRAMMING_KIND, PROGRAMMING_QUESTIONS } from "@/server/programming-catalog"
 import { roleHas } from "@/server/permissions"
 import { saveAnswer, submitAttempt } from "@/server/services/attempts"
+import { readStoredProgram } from "@/server/services/questions"
 
 const EMPTY_FILES = Object.fromEntries(LANGUAGES.map((language) => [language.id, ""])) as Record<LanguageId, string>
 
@@ -30,7 +31,13 @@ function cleanFiles(value: unknown): Record<LanguageId, string> {
 function isProgrammingExam(exam: { subject: { code: string }; generationMeta: unknown }) {
   if (exam.subject.code === "PROG") return true
   const meta = exam.generationMeta
-  return Boolean(meta && typeof meta === "object" && !Array.isArray(meta) && "kind" in meta && meta.kind === PROGRAMMING_KIND)
+  return Boolean(
+    meta &&
+      typeof meta === "object" &&
+      !Array.isArray(meta) &&
+      "kind" in meta &&
+      meta.kind === PROGRAMMING_KIND,
+  )
 }
 
 async function loadExam(actor: Actor, examId: string) {
@@ -42,29 +49,69 @@ async function loadExam(actor: Actor, examId: string) {
       classSection: true,
       items: {
         orderBy: { sortOrder: "asc" },
-        include: { questionVersion: { select: { stem: true } } },
+        include: { questionVersion: { select: { stem: true, answerKey: true } } },
       },
     },
   })
   if (!exam || exam.status === "CANCELLED" || !isProgrammingExam(exam)) {
     throw new AppError("NOT_FOUND", "Programming paper not found.")
   }
-  if (exam.items.length < 1 || exam.items.length > PROGRAMMING_PROBLEMS.length) {
-    throw new AppError("NOT_FOUND", "Programming paper not found.")
-  }
   return { organizationId, exam }
 }
 
-function problemIndexes(items: { questionVersion: { stem: string } }[]) {
+function problemMetadata(items: { questionVersion: { stem: string; answerKey: string } }[]) {
   const ranked = [...PROGRAMMING_QUESTIONS.entries()].sort((a, b) => b[1].prompt.length - a[1].prompt.length)
-  const indexes = items.map((item) => ranked.find(([, question]) => item.questionVersion.stem.includes(question.prompt))?.[0] ?? -1)
-  const unique = new Set(indexes)
-  if (indexes.every((index) => index >= 0) && unique.size === indexes.length) return indexes
-  if (items.length === PROGRAMMING_PROBLEMS.length) return items.map((_, index) => index)
-  throw new AppError("NOT_FOUND", "Programming paper not found.")
+  return items.map((item) => {
+    const catalogIndex = ranked.find(([, question]) => item.questionVersion.stem.includes(question.prompt))?.[0]
+    if (catalogIndex !== undefined && catalogIndex >= 0) {
+      const problem = PROGRAMMING_PROBLEMS[catalogIndex]!
+      const bank = PROGRAMMING_QUESTIONS[catalogIndex]!
+      const shown = new Set(bank.examples.map((row) => row.input))
+      return {
+        title: problem.title,
+        prompt: problem.prompt,
+        signature: problem.signature,
+        points: problem.points,
+        kind: problem.kind,
+        functionName: problem.functionName,
+        invoke: problem.invoke,
+        starters: {
+          ...problem.starters,
+          python: bank.sample || problem.starters.python,
+        },
+        cases: bank.examples.map((row) => ({ input: row.input, expected: row.expected, hidden: false })),
+        hiddenCaseCount: bank.cases.filter((row) => !shown.has(row.input)).length,
+      }
+    }
+
+    // Fallback for custom programs
+    const stored = readStoredProgram(item.questionVersion.stem, item.questionVersion.answerKey)
+    if (stored) {
+      return {
+        title: stored.title,
+        prompt: stored.prompt,
+        signature: `${stored.functionName}(...)`,
+        points: ["Write a program for this question.", "Return the value. Do not print it."],
+        kind: "text" as const,
+        functionName: stored.functionName,
+        invoke: "wrap" as const,
+        starters: Object.fromEntries(
+          LANGUAGES.map((l) => [l.id, l.id === "python" ? stored.sample : ""]),
+        ) as Record<LanguageId, string>,
+        cases: stored.samples.map((row) => ({ input: row.input, expected: row.expected, hidden: false })),
+        hiddenCaseCount: stored.hidden.length,
+      }
+    }
+
+    throw new AppError("NOT_FOUND", "Programming paper not found.")
+  })
 }
 
-async function openMode(actor: Actor, organizationId: string, exam: Awaited<ReturnType<typeof loadExam>>["exam"]) {
+async function openMode(
+  actor: Actor,
+  organizationId: string,
+  exam: Awaited<ReturnType<typeof loadExam>>["exam"],
+) {
   if (actor.role === "STUDENT") {
     if (!studentCanSitExam(exam.status)) {
       throw new AppError("NOT_FOUND", "Programming paper not found.")
@@ -84,7 +131,12 @@ async function openMode(actor: Actor, organizationId: string, exam: Awaited<Retu
       ((attempt.expiresAt && attempt.expiresAt < new Date()) || classClosed)
     ) {
       await submitAttempt(actor, attempt.id, true)
-      return { mode: "exam" as const, locked: true, attemptId: attempt.id, expiresAt: attempt.expiresAt?.toISOString() ?? null }
+      return {
+        mode: "exam" as const,
+        locked: true,
+        attemptId: attempt.id,
+        expiresAt: attempt.expiresAt?.toISOString() ?? null,
+      }
     }
     if (attempt?.status === "IN_PROGRESS") {
       return {
@@ -126,7 +178,12 @@ export async function listStudentProgramming(actor: Actor) {
       organizationId,
       classSectionId: { in: enrollments.map((row) => row.classSectionId) },
       AND: [
-        { OR: [{ subject: { code: "PROG" } }, { generationMeta: { path: ["kind"], equals: PROGRAMMING_KIND } }] },
+        {
+          OR: [
+            { subject: { code: "PROG" } },
+            { generationMeta: { path: ["kind"], equals: PROGRAMMING_KIND } },
+          ],
+        },
         {
           OR: [
             { status: { in: ["LIVE", "CLOSED", "PUBLISHED"] } },
@@ -136,7 +193,7 @@ export async function listStudentProgramming(actor: Actor) {
       ],
     },
     include: { subject: true, classSection: true },
-    orderBy: { title: "asc" },
+    orderBy: [{ openedAt: "desc" }, { createdAt: "desc" }],
   })
   const attempts = exams.length
     ? await getDb().examAttempt.findMany({
@@ -148,11 +205,7 @@ export async function listStudentProgramming(actor: Actor) {
         select: { examId: true, status: true },
       })
     : []
-  const submittedIds = new Set(
-    attempts
-      .filter((attempt) => attempt.status === "SUBMITTED" || attempt.status === "GRADED")
-      .map((attempt) => attempt.examId),
-  )
+  const attemptByExam = new Map(attempts.map((a) => [a.examId, a.status]))
   return exams.map((exam) => ({
     examId: exam.id,
     title: exam.title,
@@ -161,38 +214,31 @@ export async function listStudentProgramming(actor: Actor) {
     durationMinutes: exam.durationMinutes,
     status: exam.status,
     scheduledOpenAt: exam.scheduledOpenAt,
-    submitted: submittedIds.has(exam.id),
+    openedAt: exam.openedAt,
+    createdAt: exam.createdAt,
+    submitted: attemptByExam.get(exam.id) === "SUBMITTED" || attemptByExam.get(exam.id) === "GRADED",
+    attemptStatus: attemptByExam.get(exam.id) ?? null,
   }))
 }
 
-export async function loadProgrammingWorkspace(actor: Actor, examId: string): Promise<CodingWorkspaceData> {
+export async function loadProgrammingWorkspace(
+  actor: Actor,
+  examId: string,
+): Promise<CodingWorkspaceData> {
   const { organizationId, exam } = await loadExam(actor, examId)
   const access = await openMode(actor, organizationId, exam)
   const drafts = await getDb().programmingDraft.findMany({
     where: { organizationId, userId: actor.userId, examId: exam.id },
   })
   const locked = access.locked
-  const indexes = problemIndexes(exam.items)
-  const questions = indexes.map((problemIndex, index) => {
-    const problem = PROGRAMMING_PROBLEMS[problemIndex]
-    const item = exam.items[index]
-    const bank = PROGRAMMING_QUESTIONS[problemIndex]
-    if (!item || !problem || !bank) throw new AppError("NOT_FOUND", "Programming paper not found.")
-    const shown = new Set(bank.examples.map((row) => row.input))
+  const meta = problemMetadata(exam.items)
+  const questions = meta.map((problem, index) => {
+    const item = exam.items[index]!
     return {
       examQuestionId: item.id,
       number: index + 1,
       marks: item.marks,
-      title: problem.title,
-      prompt: problem.prompt,
-      signature: problem.signature,
-      points: problem.points,
-      kind: problem.kind,
-      functionName: problem.functionName,
-      invoke: problem.invoke,
-      starters: problem.starters,
-      cases: bank.examples.map((row) => ({ input: row.input, expected: row.expected, hidden: false })),
-      hiddenCaseCount: bank.cases.filter((row) => !shown.has(row.input)).length,
+      ...problem,
     }
   })
   return {

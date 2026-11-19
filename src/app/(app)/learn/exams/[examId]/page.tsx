@@ -62,7 +62,7 @@ async function Player({ params }: { params: Promise<{ examId: string }> }) {
   }
   return (
     <div className="space-y-5">
-      <BackLink href="/learn">Back to assessments</BackLink>
+      {player.phase !== "writing" ? <BackLink href="/learn">Back to assessments</BackLink> : null}
       {player.examStatus === "PUBLISHED" ? (
         <Link href={`/learn/results/${player.examId}`} className="text-sm text-primary">
           View the released result

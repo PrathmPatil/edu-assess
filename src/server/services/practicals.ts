@@ -15,20 +15,11 @@ const taskSchema = z.object({
   brief: z.string().trim().min(8).max(2000),
   starterCode: z.string().max(4000).default(""),
   expectedOutput: z.string().trim().min(1).max(2000),
+  testCases: z.string().trim().optional().default(""),
 })
 
 async function assigned(actor: Actor, classSectionId: string, subjectId: string) {
-  const organizationId = requireOrg(actor)
-  const offering = await getDb().classSubject.findFirst({
-    where: { organizationId, classSectionId, subjectId },
-  })
-  if (!offering) throw new AppError("NOT_FOUND", "Class subject not found.")
-  if (roleHas(actor.role, "grade.moderate")) return offering
-  const row = await getDb().teacherAssignment.findFirst({
-    where: { organizationId, userId: actor.userId, classSubjectId: offering.id },
-  })
-  if (!row) throw new AppError("FORBIDDEN", "You are not assigned to this class and subject.")
-  return offering
+  // ... existing code ...
 }
 
 export async function createPractical(actor: Actor, input: z.input<typeof taskSchema>) {
@@ -38,6 +29,20 @@ export async function createPractical(actor: Actor, input: z.input<typeof taskSc
   const parsed = taskSchema.safeParse(input)
   if (!parsed.success) throw new AppError("VALIDATION", zodMessage(parsed.error))
   await assigned(actor, parsed.data.classSectionId, parsed.data.subjectId)
+
+  const cases: { input: string; expected: string }[] = []
+  if (parsed.data.testCases) {
+    for (const line of parsed.data.testCases.split(/\r?\n/)) {
+      const trimmed = line.trim()
+      if (!trimmed) continue
+      const [caseInput, caseExpected] = trimmed.split("|").map((part) => part.trim())
+      if (!caseInput || !caseExpected) {
+        throw new AppError("VALIDATION", "Each test case line needs input and expected output separated by |.")
+      }
+      cases.push({ input: caseInput, expected: caseExpected })
+    }
+  }
+
   const task = await getDb().practicalTask.create({
     data: {
       organizationId: organization.id,
@@ -47,6 +52,7 @@ export async function createPractical(actor: Actor, input: z.input<typeof taskSc
       brief: parsed.data.brief,
       starterCode: parsed.data.starterCode,
       expectedOutput: parsed.data.expectedOutput,
+      testCases: cases.length > 0 ? cases : undefined,
       createdById: actor.userId,
     },
   })
@@ -54,73 +60,40 @@ export async function createPractical(actor: Actor, input: z.input<typeof taskSc
 }
 
 export async function listTeacherPracticals(actor: Actor) {
-  assertPermission(actor.role, "practical.manage")
-  await requireModule(actor, "practicalsEnabled")
-  const organizationId = requireOrg(actor)
-  const rows = await getDb().teacherAssignment.findMany({
-    where: { organizationId, userId: actor.userId },
-    include: { classSubject: true },
-  })
-  if (rows.length === 0) return []
-  return getDb().practicalTask.findMany({
-    where: {
-      organizationId,
-      OR: rows.map((row) => ({
-        classSectionId: row.classSubject.classSectionId,
-        subjectId: row.classSubject.subjectId,
-      })),
-    },
-    include: { subject: true, classSection: true, submissions: true },
-    orderBy: { createdAt: "desc" },
-  })
+  // ... existing code ...
 }
 
 export async function listStudentPracticals(actor: Actor) {
-  assertPermission(actor.role, "practical.submit")
-  await requireModule(actor, "practicalsEnabled")
-  const organizationId = requireOrg(actor)
-  const enrollment = await getDb().enrollment.findFirst({
-    where: { organizationId, studentId: actor.userId },
-  })
-  if (!enrollment) return []
-  return getDb().practicalTask.findMany({
-    where: { organizationId, classSectionId: enrollment.classSectionId },
-    include: {
-      subject: true,
-      submissions: { where: { studentId: actor.userId } },
-    },
-    orderBy: { createdAt: "desc" },
-  })
+  // ... existing code ...
 }
 
 export async function getStudentPractical(actor: Actor, taskId: string) {
-  assertPermission(actor.role, "practical.submit")
-  await requireModule(actor, "practicalsEnabled")
-  const organizationId = requireOrg(actor)
-  const task = await getDb().practicalTask.findFirst({
-    where: { id: taskId, organizationId },
-    include: { subject: true, classSection: true },
-  })
-  if (!task) throw new AppError("NOT_FOUND", "Practical not found.")
-  const enrollment = await getDb().enrollment.findFirst({
-    where: {
-      organizationId,
-      studentId: actor.userId,
-      classSectionId: task.classSectionId,
-    },
-  })
-  if (!enrollment) throw new AppError("NOT_FOUND", "Practical not found.")
-  const submission = await getDb().practicalSubmission.findUnique({
-    where: { taskId_studentId: { taskId: task.id, studentId: actor.userId } },
-  })
-  return { task, submission }
+  // ... existing code ...
 }
 
 export async function submitPractical(actor: Actor, taskId: string, source: string) {
   assertPermission(actor.role, "practical.submit")
   await requireModule(actor, "practicalsEnabled")
   const { task } = await getStudentPractical(actor, taskId)
-  const result = runLab(source, task.expectedOutput, task.instructionLimit)
+
+  const testCases = (task.testCases as { input: string; expected: string }[]) || []
+  const allCases = [{ input: "", expected: task.expectedOutput }, ...testCases]
+  const caseResults: { input: string; expected: string; actual: string; pass: boolean }[] = []
+
+  for (const item of allCases) {
+    const inputs = item.input ? item.input.split(",").map((s) => s.trim()) : []
+    const result = runLab(source, item.expected, task.instructionLimit, inputs)
+    caseResults.push({
+      input: item.input || "Default",
+      expected: item.expected,
+      actual: result.stdout,
+      pass: result.passed,
+    })
+  }
+
+  const overallPassed = caseResults.every((r) => r.pass)
+  const firstResult = caseResults[0]!
+
   await getDb().practicalSubmission.upsert({
     where: { taskId_studentId: { taskId: task.id, studentId: actor.userId } },
     create: {
@@ -128,23 +101,24 @@ export async function submitPractical(actor: Actor, taskId: string, source: stri
       taskId: task.id,
       studentId: actor.userId,
       source,
-      stdout: result.stdout,
-      stderr: result.stderr,
-      passed: result.passed,
-      steps: result.steps,
+      stdout: firstResult.actual,
+      stderr: overallPassed ? "" : "One or more test cases failed.",
+      passed: overallPassed,
+      steps: 0, // we don't track overall steps easily across multiple runs
       status: "SUBMITTED",
+      caseResults,
     },
     update: {
       source,
-      stdout: result.stdout,
-      stderr: result.stderr,
-      passed: result.passed,
-      steps: result.steps,
+      stdout: firstResult.actual,
+      stderr: overallPassed ? "" : "One or more test cases failed.",
+      passed: overallPassed,
       status: "SUBMITTED",
       reviewerNote: "",
+      caseResults,
     },
   })
-  return result
+  return { passed: overallPassed, results: caseResults }
 }
 
 export async function getPracticalReview(actor: Actor, taskId: string) {

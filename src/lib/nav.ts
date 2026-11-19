@@ -23,6 +23,7 @@ function workspaceLinks(
         { href: "/school/programming", label: "Programming" },
         { href: "/school/people", label: "People" },
         { href: "/school/exams", label: "Exams" },
+        { href: "/school/reports", label: "Reports" },
         { href: "/school/settings", label: "Settings" },
         { href: "/school/audit", label: "Audit" },
         { href: "/school/activity", label: "Activity" },
@@ -35,6 +36,7 @@ function workspaceLinks(
         { href: "/school/programming", label: "Programming" },
         { href: "/school/people", label: "People" },
         { href: "/school/exams", label: "Exams" },
+        { href: "/school/reports", label: "Reports" },
         { href: "/school/audit", label: "Audit" },
         { href: "/school/activity", label: "Activity" },
       ]
@@ -46,12 +48,14 @@ function workspaceLinks(
         { href: "/school/programming", label: "Programming" },
         { href: "/school/people", label: "People" },
         { href: "/school/exams", label: "Exams" },
+        { href: "/school/reports", label: "Reports" },
       ]
     case "EXAM_CONTROLLER":
       return [
         { href: "/control", label: "Exam board" },
         { href: "/control/programming", label: "Programming" },
         { href: "/control/grading", label: "Marking" },
+        { href: "/school/reports", label: "Reports" },
         { href: "/control/audit", label: "Audit" },
         { href: "/control/activity", label: "Activity" },
       ]

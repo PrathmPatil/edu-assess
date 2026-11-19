@@ -5,23 +5,42 @@ export type LabResult = {
   steps: number
 }
 
+export type LabCase = {
+  input: string
+  expected: string
+}
+
 type Value = number | string
 
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*/
 
-export function runLab(source: string, expectedOutput: string, instructionLimit = 2000): LabResult {
+export function runLab(
+  source: string,
+  expectedOutput: string,
+  instructionLimit = 2000,
+  inputs: string[] = [],
+): LabResult {
   if (source.length > 8000) {
     return { stdout: "", stderr: "That program is too long.", passed: false, steps: 0 }
   }
   const env = new Map<string, Value>()
   const lines: string[] = []
   let steps = 0
+  let inputIndex = 0
+
   const charge = () => {
     steps += 1
     if (steps > instructionLimit) {
       throw new Error("The program used its instruction limit.")
     }
   }
+
+  const nextInput = () => {
+    const val = inputs[inputIndex] ?? ""
+    inputIndex += 1
+    return val
+  }
+
   try {
     const rawLines = source.split(/\r?\n/)
     for (const raw of rawLines) {
@@ -32,7 +51,7 @@ export function runLab(source: string, expectedOutput: string, instructionLimit 
       }
       if (line.startsWith("print(") && line.endsWith(")")) {
         const inner = line.slice(6, -1).trim()
-        const value = evalExpr(inner, env, charge)
+        const value = evalExpr(inner, env, charge, nextInput)
         lines.push(String(value))
         continue
       }
@@ -42,7 +61,7 @@ export function runLab(source: string, expectedOutput: string, instructionLimit 
       if (!NAME.test(name) || name.length !== (name.match(NAME)?.[0].length ?? 0)) {
         throw new Error(`'${name}' is not a name this lab can store.`)
       }
-      const value = evalExpr(line.slice(eq + 1).trim(), env, charge)
+      const value = evalExpr(line.slice(eq + 1).trim(), env, charge, nextInput)
       charge()
       env.set(name, value)
     }
@@ -60,8 +79,8 @@ export function runLab(source: string, expectedOutput: string, instructionLimit 
   }
 }
 
-function evalExpr(input: string, env: Map<string, Value>, charge: () => void): Value {
-  const parser = new Parser(input, env, charge)
+function evalExpr(input: string, env: Map<string, Value>, charge: () => void, nextInput: () => string): Value {
+  const parser = new Parser(input, env, charge, nextInput)
   const value = parser.parseExpression()
   parser.skip()
   if (parser.rest()) throw new Error(`Could not read '${parser.rest()}'.`)
@@ -75,6 +94,7 @@ class Parser {
     private readonly input: string,
     private readonly env: Map<string, Value>,
     private readonly charge: () => void,
+    private readonly nextInput: () => string,
   ) {}
 
   rest() {
@@ -142,11 +162,29 @@ class Parser {
     }
     if (char === '"') return this.parseString()
     if (char >= "0" && char <= "9") return this.parseNumber()
+
     const match = this.input.slice(this.index).match(NAME)
     if (!match) throw new Error("Expected a number, a name, or a quoted word.")
-    this.index += match[0].length
-    if (!this.env.has(match[0])) throw new Error(`'${match[0]}' has no value yet.`)
-    return this.env.get(match[0])!
+    const name = match[0]
+    this.index += name.length
+
+    if (name === "input") {
+      this.skip()
+      if (this.input[this.index] === "(") {
+        this.index += 1
+        this.skip()
+        // allow optional prompt string
+        if (this.input[this.index] === '"') this.parseString()
+        this.skip()
+        if (this.input[this.index] !== ")") throw new Error("Expected ) after input.")
+        this.index += 1
+        const raw = this.nextInput()
+        return isNaN(Number(raw)) || raw.trim() === "" ? raw : Number(raw)
+      }
+    }
+
+    if (!this.env.has(name)) throw new Error(`'${name}' has no value yet.`)
+    return this.env.get(name)!
   }
 
   private parseNumber() {

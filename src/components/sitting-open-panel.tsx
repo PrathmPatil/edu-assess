@@ -34,18 +34,26 @@ const OPTIONS: { key: keyof SittingRules; title: string; detail: string }[] = [
   },
 ]
 
-export function SittingOpenPanel({ examId, initial }: { examId: string; initial: SittingRules }) {
+export function SittingOpenPanel({
+  examId,
+  initial,
+  reviewMode = false,
+}: {
+  examId: string
+  initial: SittingRules
+  reviewMode?: boolean
+}) {
   const router = useRouter()
   const [rules, setRules] = useState<SittingRules>(initial)
   const [openAt, setOpenAt] = useState("")
   const [closeAt, setCloseAt] = useState("")
-  const [pending, setPending] = useState<"open" | "schedule" | null>(null)
+  const [pending, setPending] = useState<"open" | "schedule" | "save" | null>(null)
   const [error, setError] = useState("")
-  const [errorFor, setErrorFor] = useState<"open" | "schedule" | null>(null)
+  const [errorFor, setErrorFor] = useState<"open" | "schedule" | "save" | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState("")
 
-  async function send(path: string, mode: "open" | "schedule") {
+  async function send(path: string, mode: "open" | "schedule" | "save") {
     setPending(mode)
     setError("")
     setErrorFor(mode)
@@ -81,7 +89,9 @@ export function SittingOpenPanel({ examId, initial }: { examId: string; initial:
       <div>
         <h3 className="font-medium">Sitting access</h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Open the exam now, or set when the class can sit it. The subject teacher and the students in that class are notified either way. These checks stay fixed once the exam is live.
+          {reviewMode
+            ? "Set the sitting restrictions while reviewing the paper. These checks stay fixed once the exam is live."
+            : "Open the exam now, or set when the class can sit it. The subject teacher and the students in that class are notified either way. These checks stay fixed once the exam is live."}
         </p>
       </div>
       <div className="grid gap-2">
@@ -100,57 +110,82 @@ export function SittingOpenPanel({ examId, initial }: { examId: string; initial:
           </label>
         ))}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" className="h-10" disabled={pending !== null} onClick={() => void send("/api/exams/open", "open")}>
-          {pending === "open" ? "Opening…" : "Open exam"}
-        </Button>
-      </div>
-      {error && errorFor === "open" ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-      <div className="grid gap-3 border-t border-border pt-4 md:grid-cols-2">
-        <label className="grid gap-1 text-sm">
-          <span className="font-medium">Open (Asia/Kolkata)</span>
-          <Input
-            type="datetime-local"
-            value={openAt}
-            onChange={(event) => setOpenAt(event.target.value)}
-            className="h-10"
-            aria-invalid={fieldErrors.openAt ? true : undefined}
-          />
-          {fieldErrors.openAt ? <span className="text-destructive">{fieldErrors.openAt}</span> : null}
-        </label>
-        <label className="grid gap-1 text-sm">
-          <span className="font-medium">Close (Asia/Kolkata)</span>
-          <Input
-            type="datetime-local"
-            value={closeAt}
-            onChange={(event) => setCloseAt(event.target.value)}
-            className="h-10"
-            aria-invalid={fieldErrors.closeAt ? true : undefined}
-          />
-          <span className="text-muted-foreground">Anyone still writing is submitted at this time.</span>
-          {fieldErrors.closeAt ? <span className="text-destructive">{fieldErrors.closeAt}</span> : null}
-        </label>
-        <div>
+      {reviewMode ? (
+        <div className="flex flex-wrap gap-2">
           <Button
             type="button"
-            variant="outline"
             className="h-10"
             disabled={pending !== null}
-            onClick={() => void send("/api/exams/schedule", "schedule")}
+            onClick={() => void send("/api/exams/sitting", "save")}
           >
-            {pending === "schedule" ? "Saving…" : "Schedule sitting"}
+            {pending === "save" ? "Saving…" : "Save restrictions"}
           </Button>
-          {error && errorFor === "schedule" ? (
-            <p role="alert" className="mt-2 text-sm text-destructive">
+          {error && errorFor === "save" ? (
+            <p role="alert" className="text-sm text-destructive">
               {error}
             </p>
           ) : null}
         </div>
-      </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              className="h-10"
+              disabled={pending !== null}
+              onClick={() => void send("/api/exams/open", "open")}
+            >
+              {pending === "open" ? "Opening…" : "Open exam"}
+            </Button>
+          </div>
+          {error && errorFor === "open" ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+          <div className="grid gap-3 border-t border-border pt-4 md:grid-cols-2">
+            <label className="grid gap-1 text-sm">
+              <span className="font-medium">Open (Asia/Kolkata)</span>
+              <Input
+                type="datetime-local"
+                value={openAt}
+                onChange={(event) => setOpenAt(event.target.value)}
+                className="h-10"
+                aria-invalid={fieldErrors.openAt ? true : undefined}
+              />
+              {fieldErrors.openAt ? <span className="text-destructive">{fieldErrors.openAt}</span> : null}
+            </label>
+            <label className="grid gap-1 text-sm">
+              <span className="font-medium">Close (Asia/Kolkata)</span>
+              <Input
+                type="datetime-local"
+                value={closeAt}
+                onChange={(event) => setCloseAt(event.target.value)}
+                className="h-10"
+                aria-invalid={fieldErrors.closeAt ? true : undefined}
+              />
+              <span className="text-muted-foreground">Anyone still writing is submitted at this time.</span>
+              {fieldErrors.closeAt ? <span className="text-destructive">{fieldErrors.closeAt}</span> : null}
+            </label>
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10"
+                disabled={pending !== null}
+                onClick={() => void send("/api/exams/schedule", "schedule")}
+              >
+                {pending === "schedule" ? "Saving…" : "Schedule sitting"}
+              </Button>
+              {error && errorFor === "schedule" ? (
+                <p role="alert" className="mt-2 text-sm text-destructive">
+                  {error}
+                </p>
+              ) : null}
+            </div>
+          </div>
+        </>
+      )}
       {notice ? (
         <p role="status" className="text-sm text-primary">
           {notice}

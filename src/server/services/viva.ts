@@ -5,6 +5,7 @@ import { writeAudit } from "@/server/audit"
 import { getDb } from "@/server/db"
 import { AppError, zodMessage } from "@/server/errors"
 import { assertPermission } from "@/server/permissions"
+import { suggestVivaMarks } from "@/server/ai/provider"
 import { requireModule } from "@/server/flags"
 import { tokenize } from "@/server/score"
 

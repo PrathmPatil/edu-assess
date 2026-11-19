@@ -38,7 +38,17 @@ async function Review({ params }: { params: Promise<{ taskId: string }> }) {
               {submission.student.name} · {submission.passed ? "Output matches" : "Output differs"} · {submission.status.toLowerCase()}
             </p>
             <pre className="overflow-x-auto rounded-lg bg-background p-3 font-mono text-xs">{submission.source}</pre>
-            <p className="text-sm">Output: {submission.stdout || "—"}</p>
+            
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {((submission.caseResults as any[]) || []).map((result: any, i: number) => (
+                <div key={i} className={`rounded-lg border p-2 text-xs ${result.pass ? 'border-emerald-200 bg-emerald-50/50' : 'border-destructive/20 bg-destructive/5'}`}>
+                  <p className="font-medium truncate">{result.input}</p>
+                  <p className="mt-1 font-mono truncate">Expected: {result.expected}</p>
+                  <p className="font-mono truncate">Actual: {result.actual}</p>
+                </div>
+              ))}
+            </div>
+
             {submission.stderr ? <p className="text-sm text-destructive">{submission.stderr}</p> : null}
             <ActionForm action={reviewPracticalAction} className="grid gap-2">
               <input type="hidden" name="submissionId" value={submission.id} />

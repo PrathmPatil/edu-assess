@@ -74,11 +74,23 @@ export async function GradeReview({
             <div className="grid gap-3 md:grid-cols-2">
               <div className="rounded-lg bg-background px-3 py-2 text-sm">
                 <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Student response</p>
-                <p className="mt-1 whitespace-pre-wrap">{response}</p>
+                {item.questionVersion.answerKey.startsWith("Function:") ? (
+                  <pre className="mt-2 max-h-80 overflow-auto rounded bg-accent/50 p-2 font-mono text-xs whitespace-pre-wrap">
+                    {response}
+                  </pre>
+                ) : (
+                  <p className="mt-1 whitespace-pre-wrap">{response}</p>
+                )}
               </div>
               <div className="rounded-lg border border-dashed border-border px-3 py-2 text-sm">
                 <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Answer key</p>
-                <p className="mt-1 whitespace-pre-wrap">{item.questionVersion.answerKey || "No written key"}</p>
+                {item.questionVersion.answerKey.startsWith("Function:") ? (
+                  <pre className="mt-2 max-h-80 overflow-auto rounded bg-accent/50 p-2 font-mono text-xs whitespace-pre-wrap">
+                    {item.questionVersion.answerKey.replace(/^Function:\s*/, "")}
+                  </pre>
+                ) : (
+                  <p className="mt-1 whitespace-pre-wrap">{item.questionVersion.answerKey || "No written key"}</p>
+                )}
               </div>
             </div>
             <p className="text-sm">

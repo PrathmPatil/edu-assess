@@ -61,6 +61,7 @@ export function ExamPlayer({
   const [saveLabel, setSaveLabel] = useState("Saved")
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
+  const [confirmingExit, setConfirmingExit] = useState<{ href: string } | null>(null)
   const [remaining, setRemaining] = useState<number | null>(null)
   const offset = useRef(0)
   useEffect(() => {
@@ -140,7 +141,7 @@ export function ExamPlayer({
     remaining === null
       ? null
       : `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`
-  const guard = useSittingGuard(examId, sitting, !locked)
+  const guard = useSittingGuard(examId, sitting, !locked, attemptId)
 
   return (
     <div className="space-y-5" data-sitting-page {...guard.handlers}>
@@ -168,13 +169,29 @@ export function ExamPlayer({
       <div className="sticky top-16 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
         <div>
           <p className="font-heading text-xl">{title}</p>
-          <p className="text-sm text-muted-foreground">
-            {locked
-              ? timedOut
-                ? "Submitted · time ran out"
-                : "Submitted · answers are locked"
-              : saveLabel}
-          </p>
+          <div className="flex items-center gap-3">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 print:hidden"
+              onClick={() => {
+                if (!locked) {
+                  guard.confirmExit("/learn")
+                } else {
+                  window.location.href = "/learn"
+                }
+              }}
+            >
+              Back
+            </Button>
+            <p className="text-sm text-muted-foreground">
+              {locked
+                ? timedOut
+                  ? "Submitted · time ran out"
+                  : "Submitted · answers are locked"
+                : saveLabel}
+            </p>
+          </div>
         </div>
         {clock && !locked ? (
           <p className="font-mono text-lg tabular-nums" aria-live="polite">
@@ -268,10 +285,45 @@ export function ExamPlayer({
               <Button type="button" className="h-10" disabled={submitting} onClick={() => {
                 startSubmit(async () => {
                   const result = await submitAttemptAction(attemptId)
-                  if (result?.error) setError(result.error)
+                  if (result?.error) {
+                    setError(result.error)
+                  } else {
+                    if (document.fullscreenElement) {
+                      void document.exitFullscreen().catch(() => undefined)
+                    }
+                  }
                 })
               }}>
                 {submitting ? "Submitting…" : "Submit paper"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {confirmingExit && !locked ? (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-background/80 p-4" role="dialog" aria-modal="true" aria-labelledby="exit-title">
+          <div className="w-full max-w-md space-y-3 rounded-xl border border-border bg-card p-5">
+            <h2 id="exit-title" className="font-heading text-2xl text-destructive">Close the exam?</h2>
+            <p className="text-sm leading-6 text-muted-foreground font-medium">
+              Are you sure you want to close the exam? You will not be able to re-attend the exam.
+            </p>
+            <p className="text-sm leading-6 text-muted-foreground">
+              Your current progress is saved, but you cannot come back to this paper once you leave.
+            </p>
+            <div className="flex flex-wrap gap-2 pt-2">
+              <Button type="button" variant="outline" className="h-10" onClick={() => setConfirmingExit(null)}>
+                Stay and finish
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                className="h-10"
+                onClick={() => {
+                  window.location.href = confirmingExit.href
+                }}
+              >
+                Close exam
               </Button>
             </div>
           </div>

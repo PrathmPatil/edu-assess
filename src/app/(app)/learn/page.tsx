@@ -34,30 +34,33 @@ async function LearnHome() {
   const programmingIds = new Set(programming.map((paper) => paper.examId))
   const items: AssessmentCard[] = [
     ...programming.map((paper) => {
-        const group = programmingGroup(paper.status, paper.submitted)
-        const sittable = paper.status === "LIVE" && !paper.submitted
+      const group = programmingGroup(paper.status, paper.submitted)
+      const sittable = paper.status === "LIVE" && !paper.submitted
       return {
         id: `programming-${paper.examId}`,
-        href: paper.status === "PUBLISHED"
-          ? `/learn/results/${paper.examId}`
-          : sittable
-            ? `/learn/programming/${paper.examId}`
-            : null,
+        href:
+          paper.status === "PUBLISHED"
+            ? `/learn/results/${paper.examId}`
+            : sittable
+              ? `/learn/programming/${paper.examId}`
+              : null,
         title: paper.title,
         subject: "Programming Language",
         detail: `${paper.classLabel} · coding test · ${paper.totalMarks} marks · ${paper.durationMinutes} min`,
-        note: group === "submitted"
-          ? "Submitted. This paper cannot be opened again."
-          : group === "results"
-            ? "Results released"
-            : sittable
-              ? "Open the coding test"
-              : paper.scheduledOpenAt
-                ? `Opens ${formatWhen(paper.scheduledOpenAt)}. You can start it then.`
-                : "Not open yet",
-        pill: paper.submitted ? "SUBMITTED" : null,
+        note:
+          group === "submitted"
+            ? "Submitted. This paper cannot be opened again."
+            : group === "results"
+              ? "Results released"
+              : sittable
+                ? "Open the coding test"
+                : paper.scheduledOpenAt
+                  ? `Opens ${formatWhen(paper.scheduledOpenAt)}. You can start it then.`
+                  : "Not open yet",
+        pill: paper.status === "LIVE" && !paper.submitted ? "LIVE" : paper.attemptStatus,
         group,
-      }
+        sortDate: paper.openedAt || paper.createdAt || new Date(0),
+      } as any
     }),
     ...attempts
       .filter((attempt) => !programmingIds.has(attempt.exam.id))
@@ -65,7 +68,8 @@ async function LearnHome() {
         const exam = attempt.exam
         const published = exam.status === "PUBLISHED"
         const submitted = attempt.status === "SUBMITTED" || attempt.status === "GRADED"
-        const writable = exam.status === "LIVE" && (attempt.status === "NOT_STARTED" || attempt.status === "IN_PROGRESS")
+        const writable =
+          exam.status === "LIVE" && (attempt.status === "NOT_STARTED" || attempt.status === "IN_PROGRESS")
         const href = published ? `/learn/results/${exam.id}` : writable ? `/learn/exams/${exam.id}` : null
         const group: AssessmentGroup = published
           ? "results"
@@ -90,9 +94,10 @@ async function LearnHome() {
           subject: exam.subject.name,
           detail: `${exam.subject.name} · ${classLabel(exam.classSection.gradeLabel, exam.classSection.division)} · ${exam.totalMarks} marks · ${exam.durationMinutes} min`,
           note,
-          pill: attempt.status,
+          pill: exam.status === "LIVE" && !submitted ? "LIVE" : attempt.status,
           group,
-        }
+          sortDate: exam.openedAt || exam.createdAt || new Date(0),
+        } as any
       }),
     ...upcoming
       .filter((exam) => !programmingIds.has(exam.id) && !attempts.some((attempt) => attempt.exam.id === exam.id))
@@ -105,8 +110,9 @@ async function LearnHome() {
         note: `Opens ${formatWhen(exam.scheduledOpenAt)}. You can start it then.`,
         pill: "APPROVED",
         group: "closed" as const,
+        sortDate: exam.scheduledOpenAt || exam.createdAt || new Date(0),
       })),
-  ]
+  ].sort((a, b) => (b as any).sortDate.getTime() - (a as any).sortDate.getTime())
 
   return (
     <div className="space-y-5">

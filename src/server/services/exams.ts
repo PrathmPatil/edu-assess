@@ -1276,7 +1276,7 @@ export async function listExams(actor: Actor) {
       attempts: { select: { status: true } },
       _count: { select: { items: true } },
     },
-    orderBy: { updatedAt: "desc" },
+    orderBy: [{ openedAt: "desc" }, { createdAt: "desc" }],
   })
   return exams.map((exam) => ({
     id: exam.id,

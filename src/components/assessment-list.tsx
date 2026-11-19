@@ -1,7 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
+import { useEffect, useMemo, useState } from "react"
 import { Select } from "@/components/forms"
 import { Pager, pageWindow } from "@/components/pager"
 import { StatusPill } from "@/components/status-pill"
@@ -29,10 +30,20 @@ const GROUPS: { id: AssessmentGroup | "all"; label: string }[] = [
 ]
 
 export function AssessmentList({ items }: { items: AssessmentCard[] }) {
+  const router = useRouter()
   const [query, setQuery] = useState("")
   const [subject, setSubject] = useState("all")
   const [group, setGroup] = useState<AssessmentGroup | "all">("all")
   const [page, setPage] = useState(0)
+
+  useEffect(() => {
+    // Poll for status updates every 30 seconds
+    const interval = setInterval(() => {
+      router.refresh()
+    }, 30000)
+    return () => clearInterval(interval)
+  }, [router])
+
   const subjects = useMemo(
     () => [...new Set(items.map((item) => item.subject))].sort((a, b) => a.localeCompare(b)),
     [items],

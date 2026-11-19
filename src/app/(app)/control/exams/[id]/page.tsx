@@ -106,20 +106,27 @@ function ExamActions({
       </div>
       {status === "IN_REVIEW" ? (
         <div className="grid gap-4 md:grid-cols-2">
-          <ActionForm action={approveAction} className="grid gap-3">
-            <input type="hidden" name="examId" value={examId} />
-            <p className="text-sm">Approving freezes the questions and tells the teacher. Students are told when you open or schedule the sitting.</p>
-            <SubmitButton pendingLabel="Approving…">Approve paper</SubmitButton>
-          </ActionForm>
-          <ActionForm action={returnPaperAction} className="grid gap-3">
-            <input type="hidden" name="examId" value={examId} />
-            <Field label="Reason for returning it" hint="At least 8 characters.">
-              <Textarea name="reason" required minLength={8} className="min-h-20" />
-            </Field>
-            <SubmitButton variant="outline" pendingLabel="Returning…">
-              Return to teacher
-            </SubmitButton>
-          </ActionForm>
+          <div className="space-y-4">
+            <ActionForm action={approveAction} className="grid gap-3 rounded-xl border border-border bg-card p-4">
+              <input type="hidden" name="examId" value={examId} />
+              <p className="font-medium text-sm">Approve the paper</p>
+              <p className="text-sm text-muted-foreground">Approving freezes the questions and tells the teacher. Students are told when you open or schedule the sitting.</p>
+              <SubmitButton pendingLabel="Approving…">Approve paper</SubmitButton>
+            </ActionForm>
+            <ActionForm action={returnPaperAction} className="grid gap-3 rounded-xl border border-border bg-card p-4">
+              <input type="hidden" name="examId" value={examId} />
+              <p className="font-medium text-sm">Return to teacher</p>
+              <Field label="Reason for returning it" hint="At least 8 characters.">
+                <Textarea name="reason" required minLength={8} className="min-h-20" />
+              </Field>
+              <SubmitButton variant="outline" pendingLabel="Returning…">
+                Return to teacher
+              </SubmitButton>
+            </ActionForm>
+          </div>
+          <div className="rounded-xl border border-border bg-card p-4">
+            <SittingOpenPanel examId={examId} initial={sitting} reviewMode={true} />
+          </div>
         </div>
       ) : null}
       {status === "APPROVED" ? <SittingOpenPanel examId={examId} initial={sitting} /> : null}

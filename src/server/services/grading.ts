@@ -75,6 +75,7 @@ export async function gradeSubmittedAttempt(tx: Tx, attemptId: string) {
         answerKey: version.answerKey,
         response: answer?.responseText ?? "",
         maximumMarks: item.marks,
+        rubric: readRubric(version.rubric),
       })
       if (remote) {
         const identity = rubricIdentity()
@@ -85,6 +86,7 @@ export async function gradeSubmittedAttempt(tx: Tx, attemptId: string) {
           modelVersion: identity.model,
           requiresTeacherReview: true,
           method: "RUBRIC_SUGGESTION",
+          criteria: remote.criteria ?? suggestion.criteria,
         }
       }
     }

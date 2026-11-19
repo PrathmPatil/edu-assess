@@ -26,11 +26,11 @@ export async function saveSittingRules(actor: Actor, examId: string, rules: Sitt
   assertPermission(actor.role, "exam.open")
   const organizationId = requireOrg(actor)
   const updated = await getDb().exam.updateMany({
-    where: { id: examId, organizationId, status: "APPROVED" },
+    where: { id: examId, organizationId, status: { in: ["APPROVED", "IN_REVIEW"] } },
     data: rules,
   })
   if (updated.count === 0) {
-    throw new AppError("VALIDATION", "Set sitting access on an approved paper before it opens.")
+    throw new AppError("VALIDATION", "Set sitting access on a paper that is in review or approved.")
   }
   await writeAudit(getDb(), {
     organizationId,

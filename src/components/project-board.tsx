@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { formatWhen } from "@/lib/format"
 
@@ -20,6 +21,9 @@ export function ProjectBoard({
   brief,
   classLabel,
   subjectName,
+  status,
+  feedback,
+  isTeacher,
   files,
   messages,
 }: {
@@ -28,6 +32,9 @@ export function ProjectBoard({
   brief: string
   classLabel: string
   subjectName: string
+  status: string
+  feedback: string
+  isTeacher: boolean
   files: ProjectFile[]
   messages: ProjectMessage[]
 }) {
@@ -42,7 +49,81 @@ export function ProjectBoard({
   const [pending, setPending] = useState("")
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
+  const [newFeedback, setNewFeedback] = useState(feedback)
+  const [renamingId, setRenamingId] = useState("")
+  const [newName, setNewName] = useState("")
   const selected = files.find((file) => file.id === fileId) ?? files[0]
+
+  async function updateStatus(nextStatus: string, nextFeedback?: string) {
+    setPending("status")
+    setError("")
+    setNotice("")
+    try {
+      const response = await fetch("/api/projects", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "status", projectId, status: nextStatus, feedback: nextFeedback }),
+      })
+      const data = (await response.json().catch(() => null)) as { error?: string; notice?: string } | null
+      if (!response.ok) {
+        setError(data?.error || "That did not save.")
+        return
+      }
+      setNotice("Project status updated.")
+      router.refresh()
+    } catch {
+      setError("The server did not receive that request.")
+    } finally {
+      setPending("")
+    }
+  }
+
+  async function removeFile(targetFileId: string) {
+    if (!confirm("Delete this file?")) return
+    setPending("delete")
+    try {
+      const response = await fetch("/api/projects", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "delete", projectId, fileId: targetFileId }),
+      })
+      if (!response.ok) {
+        const data = await response.json()
+        setError(data.error || "Could not delete file.")
+        return
+      }
+      setNotice("File deleted.")
+      if (fileId === targetFileId) setFileId(files.find(f => f.id !== targetFileId)?.id ?? "")
+      router.refresh()
+    } catch {
+      setError("The server did not receive that request.")
+    } finally {
+      setPending("")
+    }
+  }
+
+  async function renameFile() {
+    setPending("rename")
+    try {
+      const response = await fetch("/api/projects", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "rename", projectId, fileId: renamingId, name: newName }),
+      })
+      if (!response.ok) {
+        const data = await response.json()
+        setError(data.error || "Could not rename file.")
+        return
+      }
+      setNotice("File renamed.")
+      setRenamingId("")
+      router.refresh()
+    } catch {
+      setError("The server did not receive that request.")
+    } finally {
+      setPending("")
+    }
+  }
 
   async function send(body: Record<string, string>, label: string) {
     setPending(label)
@@ -72,13 +153,56 @@ export function ProjectBoard({
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="font-heading text-3xl">{title}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {classLabel} · {subjectName}
-        </p>
-        {brief ? <p className="mt-2 max-w-2xl text-sm leading-6">{brief}</p> : null}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="font-heading text-3xl">{title}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {classLabel} · {subjectName}
+          </p>
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide ${status === 'REVIEWED' ? 'bg-emerald-100 text-emerald-800' : status === 'SUBMITTED' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}`}>
+            {status}
+          </span>
+          {!isTeacher && status === 'ACTIVE' ? (
+            <Button onClick={() => void updateStatus('SUBMITTED')} disabled={pending === 'status'} size="sm" variant="outline">
+              {pending === 'status' ? 'Submitting...' : 'Submit for review'}
+            </Button>
+          ) : null}
+        </div>
       </div>
+
+      {brief || feedback ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          {brief ? (
+            <div className="rounded-xl border border-border bg-card p-4 text-sm leading-6">
+              <h2 className="font-medium">Brief</h2>
+              <p className="mt-1 text-muted-foreground">{brief}</p>
+            </div>
+          ) : null}
+          {status === 'REVIEWED' || (isTeacher && status === 'SUBMITTED') ? (
+            <div className="rounded-xl border border-border bg-card p-4 text-sm leading-6">
+              <h2 className="font-medium">Teacher feedback</h2>
+              {isTeacher ? (
+                <div className="mt-2 grid gap-2">
+                  <textarea
+                    value={newFeedback}
+                    onChange={(e) => setNewFeedback(e.target.value)}
+                    className="min-h-20 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                    placeholder="Write your review here..."
+                  />
+                  <Button onClick={() => void updateStatus('REVIEWED', newFeedback)} disabled={pending === 'status'} size="sm">
+                    {pending === 'status' ? 'Saving...' : 'Save review'}
+                  </Button>
+                </div>
+              ) : (
+                <p className="mt-1 text-muted-foreground">{feedback || "No feedback provided yet."}</p>
+              )}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -115,17 +239,54 @@ export function ProjectBoard({
           ) : (
             <ul className="mt-2 space-y-1">
               {files.map((file) => (
-                <li key={file.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFileId(file.id)
-                      setPanel("file")
-                    }}
-                    className={`w-full rounded-md px-2 py-1.5 text-left font-mono text-sm ${file.id === selected?.id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
-                  >
-                    {file.name}
-                  </button>
+                <li key={file.id} className="group relative">
+                  {renamingId === file.id ? (
+                    <div className="flex items-center gap-1 p-1">
+                      <input
+                        value={newName}
+                        onChange={(e) => setNewName(e.target.value)}
+                        className="h-8 w-full rounded border border-input bg-background px-2 text-xs font-mono"
+                        autoFocus
+                      />
+                      <button onClick={() => void renameFile()} className="text-primary hover:text-primary/80">
+                        <Check className="size-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFileId(file.id)
+                          setPanel("file")
+                        }}
+                        className={`flex-1 rounded-md px-2 py-1.5 text-left font-mono text-sm ${file.id === selected?.id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+                      >
+                        {file.name}
+                      </button>
+                      {isTeacher ? (
+                        <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button
+                            onClick={() => {
+                              setRenamingId(file.id)
+                              setNewName(file.name)
+                            }}
+                            className="p-1 text-muted-foreground hover:text-foreground"
+                            title="Rename"
+                          >
+                            <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+                          </button>
+                          <button
+                            onClick={() => void removeFile(file.id)}
+                            className="p-1 text-muted-foreground hover:text-destructive"
+                            title="Delete"
+                          >
+                            <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
