@@ -75,10 +75,7 @@ function problemMetadata(items: { questionVersion: { stem: string; answerKey: st
         kind: problem.kind,
         functionName: problem.functionName,
         invoke: problem.invoke,
-        starters: {
-          ...problem.starters,
-          python: bank.sample || problem.starters.python,
-        },
+        starters: problem.starters,
         cases: bank.examples.map((row) => ({ input: row.input, expected: row.expected, hidden: false })),
         hiddenCaseCount: bank.cases.filter((row) => !shown.has(row.input)).length,
       }
@@ -87,6 +84,10 @@ function problemMetadata(items: { questionVersion: { stem: string; answerKey: st
     // Fallback for custom programs
     const stored = readStoredProgram(item.questionVersion.stem, item.questionVersion.answerKey)
     if (stored) {
+      const pythonStarter = stored.sample.split("\n")[0]?.includes("def ")
+        ? `${stored.sample.split("\n")[0]}\n    pass`
+        : `def ${stored.functionName}(...):\n    pass`
+
       return {
         title: stored.title,
         prompt: stored.prompt,
@@ -96,7 +97,7 @@ function problemMetadata(items: { questionVersion: { stem: string; answerKey: st
         functionName: stored.functionName,
         invoke: "wrap" as const,
         starters: Object.fromEntries(
-          LANGUAGES.map((l) => [l.id, l.id === "python" ? stored.sample : ""]),
+          LANGUAGES.map((l) => [l.id, l.id === "python" ? pythonStarter : ""]),
         ) as Record<LanguageId, string>,
         cases: stored.samples.map((row) => ({ input: row.input, expected: row.expected, hidden: false })),
         hiddenCaseCount: stored.hidden.length,
